@@ -378,4 +378,42 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(world.phase).toBe("chapter_complete");
     expect(world.score).toBeGreaterThanOrEqual(scoreBeforeFinish + 1200);
   });
+
+  test("Campaign v2 wears Royal Crown on head across weapon pickups and never downgrades stronger weapons", () => {
+    const ch = structuredClone(CAMPAIGN_V2_RETURN.chapters[0]);
+    ch.introBeats = [];
+    ch.outroBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [];
+
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      initialWeaponId: "obsidian_halberd", // +3 DMG
+    });
+
+    expect(world.hero.crownVisible).toBe(true);
+    expect(world.hero.weaponId).toBe("obsidian_halberd");
+
+    // Drop a weaker weapon (oak_stick, +1 DMG) right on hero -> must NOT downgrade & must keep Crown!
+    world.pickups.push({
+      id: "weak-drop",
+      weaponId: "oak_stick",
+      x: world.hero.x,
+      y: world.groundY - 26,
+      vy: 0,
+      bobTick: 0,
+    });
+    const prevScore = world.score;
+    world.step(IDLE_INPUT);
+
+    expect(world.hero.crownVisible).toBe(true);
+    expect(world.hero.weaponId).toBe("obsidian_halberd");
+    expect(world.score).toBe(prevScore + 100);
+  });
 });

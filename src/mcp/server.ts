@@ -366,8 +366,17 @@ export async function handleMcpRequest(
               type: "text",
               text: JSON.stringify(
                 res.ok
-                  ? { ok: true, id: res.value?.id, name: res.value?.name }
-                  : { ok: false, errors: res.errors },
+                  ? {
+                      ok: true,
+                      id: res.value?.id,
+                      name: res.value?.name,
+                      ...(res.warnings ? { warnings: res.warnings } : {}),
+                    }
+                  : {
+                      ok: false,
+                      errors: res.errors,
+                      ...(res.warnings ? { warnings: res.warnings } : {}),
+                    },
                 null,
                 2,
               ),

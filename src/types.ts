@@ -173,8 +173,10 @@ export interface PuppetRuntime {
     audioUrl?: string;
     awaitingAudio?: boolean;
   } | null;
-  /** Whether currently equipped with the character's default prop (e.g. Sacred Scepter). */
+  /** Whether currently equipped with the character's default prop (e.g. scepter). */
   propVisible: boolean;
+  /** Whether wearing the reclaimed Royal Crown on top of the head (never overwritten by weapon drops!). */
+  crownVisible: boolean;
   /** Equipped realm poke tool / weapon ID (adds bonus damage & reach). */
   weaponId?: string;
   /** Single fixed projectile type thrown by this enemy. */
@@ -303,6 +305,8 @@ export interface ChapterSpec {
   outroBeats?: BeatCommand[];
   /** Whether hero holds their equipped prop during this chapter. */
   heroPropVisible?: boolean;
+  /** Whether hero wears the reclaimed Royal Crown on their head during this chapter. */
+  heroCrownVisible?: boolean;
   /** Optional NPC waiting at the end of the chapter (e.g. Princess or Scepter pedestal). */
   goalNpc?: {
     alias: string;

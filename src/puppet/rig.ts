@@ -467,6 +467,39 @@ export function renderPuppet(
     pose.headTiltRad,
   );
 
+  // 5b. ROYAL CROWN (worn cleanly on top of head — persists across all weapon pickups!)
+  if (actor.crownVisible) {
+    const hs = parts.head.scale ?? 1;
+    const crownX = relNeckX + (parts.head.frameWidth / 2 - parts.head.pivot.x) * hs;
+    const crownY = relNeckY - parts.head.pivot.y * hs + 8 * hs;
+    ctx.save();
+    ctx.translate(relNeckX, relNeckY);
+    if (pose.headTiltRad !== 0) ctx.rotate(pose.headTiltRad);
+    ctx.translate(crownX - relNeckX, crownY - relNeckY);
+    ctx.fillStyle = "#fbbf24";
+    ctx.strokeStyle = "#fff8eb";
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "miter";
+    ctx.beginPath();
+    ctx.moveTo(-20 * hs, 8 * hs);
+    ctx.lineTo(-22 * hs, -14 * hs);
+    ctx.lineTo(-8 * hs, -2 * hs);
+    ctx.lineTo(0, -18 * hs);
+    ctx.lineTo(8 * hs, -2 * hs);
+    ctx.lineTo(22 * hs, -14 * hs);
+    ctx.lineTo(20 * hs, 8 * hs);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Jewel accents
+    ctx.fillStyle = "#ea433e";
+    ctx.fillRect(-3 * hs, -1 * hs, 6 * hs, 5 * hs);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(-14 * hs, 0, 4 * hs, 4 * hs);
+    ctx.fillRect(10 * hs, 0, 4 * hs, 4 * hs);
+    ctx.restore();
+  }
+
   // Minimal cartoon mouth overlay for 1-frame static heads
   if (pose.syntheticMouthOpen > 0) {
     const hs = parts.head.scale ?? 1;

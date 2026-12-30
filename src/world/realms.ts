@@ -147,7 +147,7 @@ function buildV1Chapters(): ChapterSpec[] {
       realmId: "skyfall-meadow",
       title: "Realm I: Skyfall Meadow",
       journey: 2200,
-      introLine: "Wait... my Sacred Scepter is gone! Eight realms east it is.",
+      introLine: "Wait... my Royal Crown is gone! Eight realms east it is.",
       outroLine: "One realm poked. Seven to go.",
       eggs: [380, 760, 1280, 1620],
       enemies: [
@@ -160,7 +160,7 @@ function buildV1Chapters(): ChapterSpec[] {
       title: "Realm II: Copper Canyon",
       journey: 2400,
       introLine: "Hot dust and fresh footprints. Keep marching east!",
-      outroLine: "Canyon cleared. I can almost smell that scepter.",
+      outroLine: "Canyon cleared. I can almost see that golden crown.",
       eggs: [360, 820, 1180, 1680, 1940],
       enemies: [
         { loc: 960, ammo: 2, hp: 3 },
@@ -238,8 +238,8 @@ function buildV1Chapters(): ChapterSpec[] {
       realmId: "the-citadel",
       title: "Realm VIII: The Citadel",
       journey: 2400,
-      introLine: "Hand over the Sacred Scepter, Warden!",
-      outroLine: "The Sacred Scepter is mine again! Now... back home.",
+      introLine: "Hand over my Royal Crown, Warden!",
+      outroLine: "The Crown is back on my head! Now... back home.",
       eggs: [520, 1080, 1540],
       enemies: [
         { loc: 1280, ammo: 3, hp: 5 },
@@ -367,7 +367,8 @@ function buildV2Chapters(): ChapterSpec[] {
       direction: -1, // MARCH RIGHT -> LEFT!
       journey,
       timeLimitSec: 90,
-      heroPropVisible: true, // Hero carries the reclaimed Sacred Scepter!
+      heroPropVisible: false,
+      heroCrownVisible: true, // Hero wears the reclaimed Royal Crown on their head!
       goalNpc: isLast
         ? {
             alias: "princess",
@@ -483,9 +484,9 @@ function buildV2Chapters(): ChapterSpec[] {
 }
 
 export const CAMPAIGN_V1_SCEPTER: CampaignSpec = {
-  id: "v1-stolen-scepter",
-  title: "v1: The Stolen Sacred Scepter",
-  subtitle: "8 Realms East — Drop from the sky, poke across 8 realms, reclaim the scepter.",
+  id: "v1-stolen-crown",
+  title: "v1: The Stolen Crown",
+  subtitle: "8 Realms East | Drop from the sky, poke across 8 realms, reclaim the Royal Crown.",
   direction: 1,
   defaultHeroId: "king_classic",
   defaultEnemyId: "shadow_raider",
@@ -496,7 +497,7 @@ export const CAMPAIGN_V1_SCEPTER: CampaignSpec = {
 export const CAMPAIGN_V2_RETURN: CampaignSpec = {
   id: "v2-return-home",
   title: "v2: The Return Home",
-  subtitle: "8 Realms West — Carry the scepter back in reverse to rescue Princess Nova.",
+  subtitle: "8 Realms West | Wear the Royal Crown back in reverse to rescue Princess Nova.",
   direction: -1,
   defaultHeroId: "king_classic",
   defaultEnemyId: "shadow_raider",

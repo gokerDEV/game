@@ -103,6 +103,15 @@ describe("@goker/game puppet rig & validator", () => {
     const bad = validatePuppetSpec('{"id": "broken"}');
     expect(bad.ok).toBe(false);
     expect(bad.errors.length).toBeGreaterThan(0);
+
+    // Stage 2 geometric bounds check: out-of-bounds pivot or socket must be rejected!
+    const badBounds = structuredClone(king);
+    badBounds.parts.head.pivot.y = 999;
+    badBounds.sockets.neck.x = -5;
+    const boundsRes = validatePuppetSpec(badBounds);
+    expect(boundsRes.ok).toBe(false);
+    expect(boundsRes.errors.some((e) => e.includes("parts.head.pivot"))).toBe(true);
+    expect(boundsRes.errors.some((e) => e.includes("sockets.neck"))).toBe(true);
   });
 
   test("buildPartGuideSvg generates valid 8-cell alignment guide SVGs", () => {

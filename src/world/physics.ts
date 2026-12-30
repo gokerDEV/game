@@ -56,6 +56,7 @@ export function createPuppetRuntime(params: {
   scale?: number;
   ammo?: number;
   propVisible?: boolean;
+  crownVisible?: boolean;
   projectileKind?: ProjectileKind;
   weaponId?: string;
 }): PuppetRuntime {
@@ -89,6 +90,7 @@ export function createPuppetRuntime(params: {
     grounded: true,
     speech: null,
     propVisible: params.propVisible ?? false,
+    crownVisible: params.crownVisible ?? false,
     weaponId: params.weaponId,
     projectileKind: params.projectileKind ?? "stone",
     hitCounter: 0,
@@ -210,6 +212,7 @@ export class GameWorld {
       facing: dir,
       hp: 10,
       propVisible: opts.chapter.heroPropVisible ?? false,
+      crownVisible: opts.chapter.heroCrownVisible ?? false,
       weaponId: opts.initialWeaponId,
     });
 
@@ -584,7 +587,7 @@ export class GameWorld {
         break;
       }
       case "equip": {
-        actor.propVisible = beat.visible ?? true;
+        actor.crownVisible = beat.visible ?? true;
         break;
       }
       default:
@@ -959,16 +962,32 @@ export class GameWorld {
         }
       }
       if (Math.abs(hero.x - pk.x) < hHalfW + 26 && Math.abs(hero.y - this.groundY) < 70) {
-        const wSpec = getWeaponById(pk.weaponId);
-        hero.weaponId = pk.weaponId;
+        const nextW = getWeaponById(pk.weaponId);
+        const curW = getWeaponById(hero.weaponId);
         this.pickups.splice(i, 1);
-        this.spawnPop(
-          hero.x,
-          hero.y - 135,
-          wSpec ? `${wSpec.name} +${wSpec.bonusDamage} DMG` : "TOOL EQUIPPED!",
-          "#fbbf24",
-        );
-        this.emit({ type: "pickup", actorId: hero.id, weaponId: pk.weaponId });
+
+        // Never downgrade a stronger equipped tool! Weaker drops grant +100 bonus score.
+        const isUpgrade =
+          !curW ||
+          !nextW ||
+          nextW.bonusDamage > curW.bonusDamage ||
+          (nextW.bonusDamage === curW.bonusDamage &&
+            nextW.bonusReach > curW.bonusReach);
+
+        if (isUpgrade) {
+          hero.weaponId = pk.weaponId;
+          this.spawnPop(
+            hero.x,
+            hero.y - 135,
+            nextW ? `${nextW.name} +${nextW.bonusDamage} DMG` : "TOOL EQUIPPED!",
+            "#fbbf24",
+          );
+          this.emit({ type: "pickup", actorId: hero.id, weaponId: pk.weaponId });
+        } else {
+          this.score += 100;
+          this.spawnPop(hero.x, hero.y - 135, "+100 BONUS", "#34d399");
+          this.emit({ type: "pickup", actorId: hero.id, weaponId: hero.weaponId });
+        }
       }
     }
 

@@ -59,13 +59,20 @@ function buildPartSchema(slot: PartSlot) {
           slot +
           ".png'. Inside standalone .pok.json: inline 'data:image/svg+xml;utf8,...', 'data:image/png;base64,...', or absolute HTTPS URL.",
       },
-      frames: {
-        type: "integer",
-        enum: slot === "prop" ? [1, 8] : [1, 8],
-        default: def.frames,
-        description:
-          "Number of equal-width horizontal cells in the strip. 1 = static frame (engine applies procedural bob/tilt + synthetic mouth on head), 8 = full animated strip (total strip width = frameWidth * 8).",
-      },
+      frames:
+        slot === "prop"
+          ? {
+              const: 1,
+              default: 1,
+              description: "Props are static single-frame assets (frames must be 1).",
+            }
+          : {
+              type: "integer",
+              enum: [1, 8],
+              default: def.frames,
+              description:
+                "Number of equal-width horizontal cells in the strip. 1 = static frame (engine applies procedural bob/tilt + synthetic mouth on head), 8 = full animated strip (naturalWidth / frames : naturalHeight must match frameWidth : frameHeight).",
+            },
       frameWidth: {
         type: "number",
         minimum: 8,

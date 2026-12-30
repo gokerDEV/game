@@ -1,5 +1,5 @@
 /**
- * Strict .pok.json Character Pack Validator & Normalizer.
+ * Strict .pok.json Character Pack Validator & Normalizer (Stage 2 Geometric & Semantic Validation).
  * Gives clear, actionable diagnostics for both humans and AI chats.
  */
 
@@ -9,6 +9,7 @@ export interface ValidationResult<T> {
   ok: boolean;
   value?: T;
   errors: string[];
+  warnings?: string[];
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -29,10 +30,25 @@ function parsePoint(v: unknown, label: string, errors: string[]): Point2D {
   return { x, y };
 }
 
+function checkPointInBounds(
+  pt: Point2D,
+  maxW: number,
+  maxH: number,
+  label: string,
+  errors: string[],
+): void {
+  if (pt.x < 0 || pt.x > maxW || pt.y < 0 || pt.y > maxH) {
+    errors.push(
+      `${label} (${pt.x}, ${pt.y}) is outside frame bounds [0..${maxW}, 0..${maxH}]`,
+    );
+  }
+}
+
 function parsePart(
   v: unknown,
   slot: string,
   errors: string[],
+  warnings: string[],
 ): PartModuleSpec | null {
   if (!isObject(v)) {
     errors.push(`parts.${slot} must be an object`);
@@ -53,6 +69,14 @@ function parsePart(
     );
   }
   const frames = Math.max(1, Math.round(Number(v.frames ?? 1)));
+  if (slot === "prop" && frames !== 1) {
+    warnings.push(`parts.prop.frames should be 1 (received ${frames})`);
+  } else if (slot !== "prop" && frames !== 1 && frames !== 8) {
+    warnings.push(
+      `parts.${slot}.frames is ${frames}; canonical engine strips use 1 or 8 frames`,
+    );
+  }
+
   const frameWidth = Number(v.frameWidth);
   const frameHeight = Number(v.frameHeight);
   if (!Number.isFinite(frameWidth) || frameWidth < 8 || frameWidth > 1024) {
@@ -62,6 +86,16 @@ function parsePart(
     errors.push(`parts.${slot}.frameHeight must be between 8 and 1024`);
   }
   const pivot = parsePoint(v.pivot, `parts.${slot}.pivot`, errors);
+  if (Number.isFinite(frameWidth) && Number.isFinite(frameHeight)) {
+    checkPointInBounds(
+      pivot,
+      frameWidth,
+      frameHeight,
+      `parts.${slot}.pivot`,
+      errors,
+    );
+  }
+
   const offset =
     v.offset !== undefined
       ? parsePoint(v.offset, `parts.${slot}.offset`, errors)
@@ -83,12 +117,14 @@ function parsePart(
 }
 
 /**
- * Validates raw JSON string or parsed object against the Pokking PuppetSpec v1 contract.
+ * Validates raw JSON string or parsed object against the POKKING PuppetSpec v1 contract,
+ * including Stage 2 geometric bounds checks for pivots and sockets.
  */
 export function validatePuppetSpec(
   input: string | unknown,
 ): ValidationResult<PuppetSpec> {
   const errors: string[] = [];
+  const warnings: string[] = [];
   let raw: unknown = input;
 
   if (typeof input === "string") {
@@ -125,13 +161,13 @@ export function validatePuppetSpec(
     return { ok: false, errors: ["Missing required `parts` object"] };
   }
 
-  const head = parsePart(raw.parts.head, "head", errors);
-  const torso = parsePart(raw.parts.torso, "torso", errors);
-  const legs = parsePart(raw.parts.legs, "legs", errors);
-  const arm = parsePart(raw.parts.arm, "arm", errors);
+  const head = parsePart(raw.parts.head, "head", errors, warnings);
+  const torso = parsePart(raw.parts.torso, "torso", errors, warnings);
+  const legs = parsePart(raw.parts.legs, "legs", errors, warnings);
+  const arm = parsePart(raw.parts.arm, "arm", errors, warnings);
   const prop =
     raw.parts.prop !== undefined
-      ? (parsePart(raw.parts.prop, "prop", errors) ?? undefined)
+      ? (parsePart(raw.parts.prop, "prop", errors, warnings) ?? undefined)
       : undefined;
 
   const socketsObj = isObject(raw.sockets) ? raw.sockets : {};
@@ -150,6 +186,39 @@ export function validatePuppetSpec(
       : { x: 64, y: 24 },
   };
 
+  if (torso) {
+    checkPointInBounds(
+      sockets.neck,
+      torso.frameWidth,
+      torso.frameHeight,
+      "sockets.neck",
+      errors,
+    );
+    checkPointInBounds(
+      sockets.shoulder,
+      torso.frameWidth,
+      torso.frameHeight,
+      "sockets.shoulder",
+      errors,
+    );
+    checkPointInBounds(
+      sockets.hip,
+      torso.frameWidth,
+      torso.frameHeight,
+      "sockets.hip",
+      errors,
+    );
+  }
+  if (arm) {
+    checkPointInBounds(
+      sockets.hand,
+      arm.frameWidth,
+      arm.frameHeight,
+      "sockets.hand",
+      errors,
+    );
+  }
+
   const colliderObj = isObject(raw.collider) ? raw.collider : {};
   const collider = {
     width: Math.max(24, Math.min(240, Number(colliderObj.width ?? 72))),
@@ -157,12 +226,13 @@ export function validatePuppetSpec(
   };
 
   if (errors.length > 0 || !head || !torso || !legs || !arm) {
-    return { ok: false, errors };
+    return { ok: false, errors, ...(warnings.length ? { warnings } : {}) };
   }
 
   return {
     ok: true,
     errors: [],
+    ...(warnings.length ? { warnings } : {}),
     value: {
       schemaVersion: 1,
       id,
@@ -172,9 +242,9 @@ export function validatePuppetSpec(
         typeof raw.description === "string"
           ? raw.description.slice(0, 200)
           : undefined,
-      scale: Math.max(0.4, Math.min(2.5, Number(raw.scale ?? 1))),
+      scale: Math.max(0.35, Math.min(3.0, Number(raw.scale ?? 1))),
       collider,
-      pokeReach: Math.max(20, Math.min(140, Number(raw.pokeReach ?? 56))),
+      pokeReach: Math.max(20, Math.min(160, Number(raw.pokeReach ?? 56))),
       sockets,
       parts: { head, torso, legs, arm, ...(prop ? { prop } : {}) },
     },
