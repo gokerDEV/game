@@ -488,32 +488,41 @@ export function renderPuppet(
     pose.headTiltRad,
   );
 
-  // 6. ROYAL CROWN (exact 5-point asymmetrical gold crown — FRONTMOST Z-index!)
+  // 6. ROYAL CROWN (exact 5-point gold crown with crisp outer sticker outline — sits flush across full hair width!)
   if (actor.crownVisible) {
     options?.onDrawLayer?.("crown");
     const hs = parts.head.scale ?? 1;
-    const crownBaseX =
-      relNeckX + (parts.head.frameWidth * 0.5 - parts.head.pivot.x) * hs;
-    const crownBaseY = relNeckY - (parts.head.pivot.y - 6) * hs;
+    // Center over King's pompadour (head x=6..74 -> center x=40), flush right on top of hair edge (y=10..8)
+    const crownBaseX = relNeckX + (40 - parts.head.pivot.x) * hs;
+    const crownBaseY = relNeckY + (7.5 - parts.head.pivot.y) * hs;
     ctx.save();
     ctx.translate(relNeckX, relNeckY);
     if (pose.headTiltRad !== 0) ctx.rotate(pose.headTiltRad);
     ctx.translate(crownBaseX - relNeckX, crownBaseY - relNeckY);
+    const traceCrown = () => {
+      ctx.beginPath();
+      ctx.moveTo(-33 * hs, 2.5 * hs);
+      ctx.lineTo(-39 * hs, -25 * hs);
+      ctx.lineTo(-20 * hs, -11 * hs);
+      ctx.lineTo(-14 * hs, -20 * hs);
+      ctx.lineTo(-6 * hs, -11 * hs);
+      ctx.lineTo(1 * hs, -34 * hs);
+      ctx.lineTo(10 * hs, -12 * hs);
+      ctx.lineTo(18 * hs, -20 * hs);
+      ctx.lineTo(23 * hs, -12 * hs);
+      ctx.lineTo(38 * hs, -26 * hs);
+      ctx.lineTo(33 * hs, 0);
+      ctx.closePath();
+    };
+    // Crisp outer sticker border strictly behind gold fill!
+    ctx.strokeStyle = "#fff8eb";
+    ctx.lineWidth = 5.2 * hs;
+    ctx.lineJoin = "miter";
+    ctx.miterLimit = 6;
+    traceCrown();
+    ctx.stroke();
     ctx.fillStyle = "#FBB040";
-    ctx.beginPath();
-    // Exact 5-point geometric crown silhouette matching goker's artwork
-    ctx.moveTo(-24 * hs, 2 * hs);
-    ctx.lineTo(-29 * hs, -22 * hs);
-    ctx.lineTo(-13 * hs, -10 * hs);
-    ctx.lineTo(-8 * hs, -18 * hs);
-    ctx.lineTo(-1 * hs, -9 * hs);
-    ctx.lineTo(6 * hs, -30 * hs);
-    ctx.lineTo(13 * hs, -10 * hs);
-    ctx.lineTo(20 * hs, -17 * hs);
-    ctx.lineTo(23 * hs, -9 * hs);
-    ctx.lineTo(29 * hs, -20 * hs);
-    ctx.lineTo(25 * hs, 0);
-    ctx.closePath();
+    traceCrown();
     ctx.fill();
     ctx.restore();
   }

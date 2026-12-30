@@ -250,12 +250,14 @@ export function renderPuppetToSvg(
   );
 
   const hs = parts.head.scale ?? 1;
-  const crownBaseX =
-    relNeckX + (parts.head.frameWidth * 0.5 - parts.head.pivot.x) * hs;
-  const crownBaseY = relNeckY - (parts.head.pivot.y - 6) * hs;
+  const crownBaseX = relNeckX + (40 - parts.head.pivot.x) * hs;
+  const crownBaseY = relNeckY + (7.5 - parts.head.pivot.y) * hs;
+  const crownPoly =
+    "-33,2.5 -39,-25 -20,-11 -14,-20 -6,-11 1,-34 10,-12 18,-20 23,-12 38,-26 33,0";
   const crownSvg = actor.crownVisible
     ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)})">
-        <polygon points="-24,2 -29,-22 -13,-10 -8,-18 -1,-9 6,-30 13,-10 20,-17 23,-9 29,-20 25,0" fill="#FBB040"/>
+        <polygon points="${crownPoly}" fill="#fff8eb" stroke="#fff8eb" stroke-width="5.2" stroke-linejoin="miter" stroke-miterlimit="6"/>
+        <polygon points="${crownPoly}" fill="#FBB040"/>
       </g>`
     : "";
 

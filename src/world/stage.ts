@@ -361,21 +361,29 @@ export function renderCrownPickup(
   ctx.arc(0, -4, 34 + Math.sin(bobTick * 0.18) * 4, 0, Math.PI * 2);
   ctx.fill();
 
-  // Exact 5-point asymmetrical gold Crown silhouette
+  // Exact 5-point asymmetrical gold Crown silhouette with outer #fff8eb sticker border
+  const traceCrown = () => {
+    ctx.beginPath();
+    ctx.moveTo(-26, 10);
+    ctx.lineTo(-31, -15);
+    ctx.lineTo(-15, -3);
+    ctx.lineTo(-10, -11);
+    ctx.lineTo(-3, -3);
+    ctx.lineTo(2, -24);
+    ctx.lineTo(10, -4);
+    ctx.lineTo(16, -11);
+    ctx.lineTo(20, -4);
+    ctx.lineTo(31, -16);
+    ctx.lineTo(27, 8);
+    ctx.closePath();
+  };
+  ctx.strokeStyle = "#fff8eb";
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "miter";
+  traceCrown();
+  ctx.stroke();
   ctx.fillStyle = "#FBB040";
-  ctx.beginPath();
-  ctx.moveTo(-24, 10);
-  ctx.lineTo(-29, -14);
-  ctx.lineTo(-13, -2);
-  ctx.lineTo(-8, -10);
-  ctx.lineTo(-1, -1);
-  ctx.lineTo(6, -22);
-  ctx.lineTo(13, -2);
-  ctx.lineTo(20, -9);
-  ctx.lineTo(23, -1);
-  ctx.lineTo(29, -12);
-  ctx.lineTo(25, 8);
-  ctx.closePath();
+  traceCrown();
   ctx.fill();
 
   ctx.font = '700 10px "Paper Mono", ui-monospace, monospace';

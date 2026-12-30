@@ -14,6 +14,21 @@ export function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(compact)}`;
 }
 
+/**
+ * Wraps flat Bauhaus shapes with an authentic outer sticker border (#fff8eb)
+ * drawn strictly BEHIND the fills (works identically in Chrome, Safari, Firefox & rsvg-convert).
+ */
+export function stickerWrap(
+  shapes: string,
+  outline = "#fff8eb",
+  strokeWidth = 5.5,
+  lineJoin: "round" | "miter" = "round",
+): string {
+  // Strip explicit fills on the under-layer so every polygon emits a clean uniform outer halo
+  const backing = shapes.replace(/fill="[^"]*"/g, `fill="${outline}"`);
+  return `<g stroke="${outline}" stroke-width="${strokeWidth}" stroke-linejoin="${lineJoin}" stroke-linecap="round">${backing}</g><g>${shapes}</g>`;
+}
+
 interface CutoutPalette {
   skin: string;
   hair: string;
@@ -126,7 +141,7 @@ function buildHeadStrip(p: CutoutPalette): string {
 
     const tilt = i === 7 ? ` transform="rotate(-4 42 42)"` : "";
     frames.push(
-      `<g transform="translate(${x0},0)"><g${tilt}>${headShape}${faceFeatures}</g></g>`,
+      `<g transform="translate(${x0},0)"><g${tilt}>${stickerWrap(headShape, p.outline, 5.5, "round")}${faceFeatures}</g></g>`,
     );
   }
 
@@ -153,20 +168,22 @@ function buildTorsoStrip(p: CutoutPalette): string {
   for (let i = 0; i < 8; i++) {
     const x0 = i * fw;
     const s = sways[i];
+    const bodyShapes = `
+      <polygon points="11,5 20,10 11,26 17,40 8,44 2,27" fill="${p.jacketShadow}"/>
+      <polygon points="10,46 21,42 22,45 17,50 11,49" fill="${p.skin}"/>
+      <polygon points="24,10 62,24 62,45 22,45 18,30" fill="${p.jacket}"/>
+      <polygon points="65,24 74,16 74,45 65,45" fill="${p.jacket}"/>
+    `;
+    const buttons = `
+      <circle cx="56" cy="29" r="1.6" fill="#fff8eb"/>
+      <circle cx="56" cy="35" r="1.6" fill="#fff8eb"/>
+      <circle cx="56" cy="41" r="1.6" fill="#fff8eb"/>
+    `;
     frames.push(`
       <g transform="translate(${x0},0)">
         <g transform="translate(${s},0)">
-          <!-- Foreground bent pocket arm (cyan sleeve + peach hand) -->
-          <polygon points="11,5 20,10 11,26 17,40 8,44 2,27" fill="${p.jacketShadow}"/>
-          <polygon points="10,46 21,42 22,45 17,50 11,49" fill="${p.skin}"/>
-          <!-- Main jacket body with V-collar matching head chin -->
-          <polygon points="24,10 62,24 62,45 22,45 18,30" fill="${p.jacket}"/>
-          <!-- Front lapel strip (clean negative-space vertical gap!) -->
-          <polygon points="65,24 74,16 74,45 65,45" fill="${p.jacket}"/>
-          <!-- 3 crisp jacket buttons -->
-          <circle cx="56" cy="29" r="1.6" fill="#fff8eb"/>
-          <circle cx="56" cy="35" r="1.6" fill="#fff8eb"/>
-          <circle cx="56" cy="41" r="1.6" fill="#fff8eb"/>
+          ${stickerWrap(bodyShapes, p.outline, 5.5, "round")}
+          ${buttons}
         </g>
       </g>
     `);
@@ -200,14 +217,12 @@ function buildLegsStrip(p: CutoutPalette): string {
 
   const frames = poses.map(([bx, by, fx, fy], i) => {
     const x0 = i * fw;
-    // Exact king.svg trouser silhouette + clean 2.5px negative-space boot separation!
-    return `
-      <g transform="translate(${x0},0)">
-        <polygon points="10,4 66,4 66,24 ${fx + 14},${fy - 8} ${fx + 2},${fy - 11} 44,15 ${bx + 24},${by - 9} ${bx + 1},${by - 12} 6,13" fill="${p.pants}"/>
-        <polygon points="${bx},${by - 9} ${bx + 25},${by - 5} ${bx + 25},${by} ${bx},${by}" fill="${p.boot}"/>
-        <polygon points="${fx},${fy - 8} ${fx + 20},${fy - 3} ${fx + 20},${fy} ${fx},${fy}" fill="${p.boot}"/>
-      </g>
+    const legShapes = `
+      <polygon points="10,4 66,4 66,24 ${fx + 14},${fy - 8} ${fx + 2},${fy - 11} 44,15 ${bx + 24},${by - 9} ${bx + 1},${by - 12} 6,13" fill="${p.pants}"/>
+      <polygon points="${bx},${by - 9} ${bx + 25},${by - 5} ${bx + 25},${by} ${bx},${by}" fill="${p.boot}"/>
+      <polygon points="${fx},${fy - 8} ${fx + 20},${fy - 3} ${fx + 20},${fy} ${fx},${fy}" fill="${p.boot}"/>
     `;
+    return `<g transform="translate(${x0},0)">${stickerWrap(legShapes, p.outline, 5.2, "round")}</g>`;
   });
 
   return svgToDataUrl(
@@ -244,48 +259,29 @@ function buildPokeArmStrip(p: CutoutPalette): string {
     `;
   }
 
-  const frames: string[] = [
+  const rawFrames: string[] = [
     // 0: idle (slight gentle elbow dip + closed fist)
-    `<g transform="translate(0,0)">
-      <polygon points="4,22 28,28 54,27 55,34 27,37 4,32" fill="${p.jacketShadow}"/>
-      ${drawFist(59, 29, -12, false)}
-    </g>`,
+    `<polygon points="4,22 28,28 54,27 55,34 27,37 4,32" fill="${p.jacketShadow}"/>${drawFist(59, 29, -12, false)}`,
     // 1: windup (sharp V-elbow pulled back ready to thrust!)
-    `<g transform="translate(${fw * 1},0)">
-      <polygon points="4,20 20,33 38,21 43,27 20,42 4,29" fill="${p.jacketShadow}"/>
-      ${drawFist(44, 21, -24, false)}
-    </g>`,
+    `<polygon points="4,20 20,33 38,21 43,27 20,42 4,29" fill="${p.jacketShadow}"/>${drawFist(44, 21, -24, false)}`,
     // 2: POKE! (full straight extension + crisp pointing finger!)
-    `<g transform="translate(${fw * 2},0)">
-      <polygon points="4,21 63,22 64,29 4,31" fill="${p.jacketShadow}"/>
-      ${drawFist(68, 25, -4, true)}
-    </g>`,
+    `<polygon points="4,21 63,22 64,29 4,31" fill="${p.jacketShadow}"/>${drawFist(68, 25, -4, true)}`,
     // 3: recoil (returning dip)
-    `<g transform="translate(${fw * 3},0)">
-      <polygon points="4,22 26,29 52,28 53,35 25,38 4,32" fill="${p.jacketShadow}"/>
-      ${drawFist(57, 30, -14, false)}
-    </g>`,
+    `<polygon points="4,22 26,29 52,28 53,35 25,38 4,32" fill="${p.jacketShadow}"/>${drawFist(57, 30, -14, false)}`,
     // 4: point (long reach angled slightly upward)
-    `<g transform="translate(${fw * 4},0)">
-      <polygon points="4,23 36,26 66,18 68,25 36,34 4,33" fill="${p.jacketShadow}"/>
-      ${drawFist(71, 19, -22, false)}
-    </g>`,
+    `<polygon points="4,23 36,26 66,18 68,25 36,34 4,33" fill="${p.jacketShadow}"/>${drawFist(71, 19, -22, false)}`,
     // 5: wave (angled up cleanly)
-    `<g transform="translate(${fw * 5},0)">
-      <polygon points="4,24 30,21 56,8 60,15 32,29 4,33" fill="${p.jacketShadow}"/>
-      ${drawFist(61, 9, -38, false)}
-    </g>`,
+    `<polygon points="4,24 30,21 56,8 60,15 32,29 4,33" fill="${p.jacketShadow}"/>${drawFist(61, 9, -38, false)}`,
     // 6: hurt (tight defensive bend up)
-    `<g transform="translate(${fw * 6},0)">
-      <polygon points="4,22 24,25 40,12 46,17 26,34 4,31" fill="${p.jacketShadow}"/>
-      ${drawFist(47, 11, -48, false)}
-    </g>`,
+    `<polygon points="4,22 24,25 40,12 46,17 26,34 4,31" fill="${p.jacketShadow}"/>${drawFist(47, 11, -48, false)}`,
     // 7: cheer (triumphant salute holding sword high!)
-    `<g transform="translate(${fw * 7},0)">
-      <polygon points="4,24 32,19 58,6 62,13 34,27 4,33" fill="${p.jacketShadow}"/>
-      ${drawFist(63, 7, -42, false)}
-    </g>`,
+    `<polygon points="4,24 32,19 58,6 62,13 34,27 4,33" fill="${p.jacketShadow}"/>${drawFist(63, 7, -42, false)}`,
   ];
+
+  const frames = rawFrames.map(
+    (shapes, idx) =>
+      `<g transform="translate(${fw * idx},0)">${stickerWrap(shapes, p.outline, 5.0, "round")}</g>`,
+  );
 
   return svgToDataUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fw * 8}" height="${fh}" viewBox="0 0 ${fw * 8} ${fh}">${frames.join("")}</svg>`,
@@ -296,13 +292,14 @@ function buildPokeArmStrip(p: CutoutPalette): string {
  * Generates a 1-frame handle-free Bauhaus Royal Sword prop SVG (62x28).
  */
 function buildScepterProp(p: CutoutPalette): string {
-  return svgToDataUrl(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="62" height="28" viewBox="0 0 62 28">
-      <rect x="2" y="4" width="5" height="20" fill="${p.propMain}"/>
-      <polygon points="9,10 51,10 60,13 9,13" fill="${p.propMain}"/>
-      <polygon points="9,15 60,15 51,18 9,18" fill="${p.propMain}"/>
-    </svg>
-  `);
+  const shapes = `
+    <rect x="4" y="4" width="4.5" height="20" fill="${p.propMain}"/>
+    <polygon points="10.5,10 51,10 59,13 10.5,13" fill="${p.propMain}"/>
+    <polygon points="10.5,15 59,15 51,18 10.5,18" fill="${p.propMain}"/>
+  `;
+  return svgToDataUrl(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="28" viewBox="0 0 64 28">${stickerWrap(shapes, p.outline, 5.2, "round")}</svg>`,
+  );
 }
 
 export function createGeometricPuppetSpec(

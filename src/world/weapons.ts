@@ -6,19 +6,19 @@
  * goker's exact geometric sword construction!
  */
 
-import { svgToDataUrl } from "../puppet/svg-builder";
+import { stickerWrap, svgToDataUrl } from "../puppet/svg-builder";
 import type { WeaponSpec } from "../types";
 
 function buildWeaponSvg(body: string, w = 64, h = 28): string {
   return svgToDataUrl(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${stickerWrap(body, "#fff8eb", 5.2, "round")}</svg>`,
   );
 }
 
 /**
- * Exact 5-point asymmetrical geometric gold Crown matching goker's artwork.
+ * Exact 5-point asymmetrical geometric gold Crown with crisp sticker outline matching goker's artwork.
  */
-export const ROYAL_CROWN_RAW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="38" viewBox="0 0 60 38"><polygon points="6,36 1,10 17,24 22,14 29,24 36,2 43,23 50,15 53,24 59,13 55,34" fill="#FBB040"/></svg>`;
+export const ROYAL_CROWN_RAW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="76" height="44" viewBox="0 0 76 44">${stickerWrap('<polygon points="8,40 3,12 20,25 25,16 32,25 38,3 46,24 53,16 58,24 72,11 67,38" fill="#FBB040"/>', "#fff8eb", 5.0, "miter")}</svg>`;
 export const ROYAL_CROWN_SVG = svgToDataUrl(ROYAL_CROWN_RAW_SVG);
 
 export const REALM_WEAPONS: Record<string, WeaponSpec> = {
