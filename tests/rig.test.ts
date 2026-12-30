@@ -4,9 +4,11 @@ import {
   HEAD_FRAMES,
   LEGS_FRAMES,
   buildPartGuideSvg,
+  buildZipBytes,
   createBuiltinPuppets,
   createPuppetRuntime,
   detectStripFrameCount,
+  importCharacterPackZip,
   resolvePuppetPose,
   validatePuppetSpec,
 } from "../src";
@@ -101,5 +103,33 @@ describe("@goker/game puppet rig & validator", () => {
     const svg = buildPartGuideSvg("arm");
     expect(svg).toContain("2:POKE!");
     expect(svg).toContain('width="736"');
+  });
+
+  test("portable .pok.zip roundtrip packs relative sheets and imports back into valid PuppetSpec", async () => {
+    const enc = new TextEncoder();
+    const tinySvg = enc.encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="76"><rect width="80" height="76" fill="#fbbf24"/></svg>',
+    );
+    const manifest = structuredClone(king);
+    manifest.id = "zip_hero";
+    manifest.name = "Zip Hero";
+    manifest.parts.head.src = "sheets/head.svg";
+    manifest.parts.torso.src = "sheets/torso.svg";
+    manifest.parts.legs.src = "sheets/legs.svg";
+    manifest.parts.arm.src = "sheets/arm.svg";
+    delete manifest.parts.prop;
+
+    const zip = buildZipBytes([
+      { name: "zip_hero/character.json", bytes: enc.encode(JSON.stringify(manifest)) },
+      { name: "zip_hero/sheets/head.svg", bytes: tinySvg },
+      { name: "zip_hero/sheets/torso.svg", bytes: tinySvg },
+      { name: "zip_hero/sheets/legs.svg", bytes: tinySvg },
+      { name: "zip_hero/sheets/arm.svg", bytes: tinySvg },
+    ]);
+
+    const imported = await importCharacterPackZip(zip);
+    expect(imported.ok).toBe(true);
+    expect(imported.value?.id).toBe("zip_hero");
+    expect(imported.value?.parts.head.src.startsWith("data:image/svg+xml;base64,")).toBe(true);
   });
 });

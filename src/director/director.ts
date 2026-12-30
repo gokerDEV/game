@@ -287,10 +287,32 @@ export class StoryDirector {
         const ticks = Math.max(18, Math.round((beat.durationSec ?? 1.8) * FIXED_FPS));
         actor.speech = {
           text: beat.text ?? "...",
-          remainingTicks: ticks,
+          remainingTicks: beat.audioUrl ? Math.max(ticks, FIXED_FPS * 12) : ticks,
           totalTicks: ticks,
+          audioUrl: beat.audioUrl,
+          awaitingAudio: Boolean(beat.audioUrl),
         };
-        this.onEvent?.({ type: "talk", actorId: actor.id });
+        this.onEvent?.({
+          type: "talk",
+          actorId: actor.id,
+          audioUrl: beat.audioUrl,
+          onAudioLoadedDurationSec: (durSec) => {
+            if (actor.speech && actor.speech.audioUrl === beat.audioUrl) {
+              const syncedTicks = Math.max(15, Math.ceil(durSec * FIXED_FPS) + 4);
+              actor.speech.remainingTicks = syncedTicks;
+              actor.speech.totalTicks = syncedTicks;
+              // Extend total scene duration if voice clip runs past default end
+              const neededEnd = this.tick + syncedTicks + 15;
+              if (neededEnd > this.totalTicks) this.totalTicks = neededEnd;
+            }
+          },
+          onAudioEnded: () => {
+            if (actor.speech && actor.speech.audioUrl === beat.audioUrl) {
+              actor.speech.remainingTicks = 2;
+              actor.speech.awaitingAudio = false;
+            }
+          },
+        });
         break;
       }
       case "react": {

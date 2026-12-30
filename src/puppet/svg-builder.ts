@@ -462,79 +462,68 @@ export function createBuiltinPuppets(options?: {
 }
 
 /**
+ * Canonical frame labels for every anatomical part module.
+ */
+export const PART_FRAME_LABELS: Record<PartSlot, string[]> = {
+  head: [
+    "0:idle",
+    "1:blink",
+    "2:talk1",
+    "3:talk2",
+    "4:grin",
+    "5:shock",
+    "6:angry",
+    "7:dizzy",
+  ],
+  torso: [
+    "0:idle",
+    "1:walk1",
+    "2:walk2",
+    "3:walk3",
+    "4:walk4",
+    "5:walk5",
+    "6:walk6",
+    "7:hurt",
+  ],
+  legs: [
+    "0:idle",
+    "1:walk1",
+    "2:walk2",
+    "3:walk3",
+    "4:walk4",
+    "5:walk5",
+    "6:walk6",
+    "7:jump",
+  ],
+  arm: [
+    "0:idle",
+    "1:windup",
+    "2:POKE!",
+    "3:recoil",
+    "4:point",
+    "5:wave",
+    "6:hurt",
+    "7:cheer",
+  ],
+  prop: ["0:prop"],
+};
+
+/**
  * Downloadable 8-cell guide SVG for artists & AI image generators.
  */
 export function buildPartGuideSvg(slot: PartSlot): string {
-  const specs: Record<
-    PartSlot,
-    { w: number; h: number; labels: string[] }
-  > = {
-    head: {
-      w: 80,
-      h: 76,
-      labels: [
-        "0:idle",
-        "1:blink",
-        "2:talk1",
-        "3:talk2",
-        "4:grin",
-        "5:shock",
-        "6:angry",
-        "7:dizzy",
-      ],
-    },
-    torso: {
-      w: 78,
-      h: 56,
-      labels: [
-        "0:idle",
-        "1:walk1",
-        "2:walk2",
-        "3:walk3",
-        "4:walk4",
-        "5:walk5",
-        "6:walk6",
-        "7:hurt",
-      ],
-    },
-    legs: {
-      w: 76,
-      h: 36,
-      labels: [
-        "0:idle",
-        "1:walk1",
-        "2:walk2",
-        "3:walk3",
-        "4:walk4",
-        "5:walk5",
-        "6:walk6",
-        "7:jump",
-      ],
-    },
-    arm: {
-      w: 92,
-      h: 52,
-      labels: [
-        "0:idle",
-        "1:windup",
-        "2:POKE!",
-        "3:recoil",
-        "4:point",
-        "5:wave",
-        "6:hurt",
-        "7:cheer",
-      ],
-    },
-    prop: {
-      w: 64,
-      h: 28,
-      labels: ["0:prop (1-frame or 8-frame)"],
-    },
+  const dims: Record<PartSlot, { w: number; h: number }> = {
+    head: { w: 80, h: 76 },
+    torso: { w: 78, h: 56 },
+    legs: { w: 76, h: 36 },
+    arm: { w: 92, h: 52 },
+    prop: { w: 64, h: 28 },
   };
 
-  const info = specs[slot];
-  const count = info.labels.length;
-  const cells = info.labels
+  const info = dims[slot];
+  const labels = PART_FRAME_LABELS[slot];
+  const count = labels.length;
+  const cells = labels
     .map((label, idx) => {
       const x = idx * info.w;
       return `
@@ -591,12 +580,15 @@ Character concept I want you to design: [DESCRIBE YOUR CHARACTER HERE]`;
  * Copy-paste prompt for Image AI generators (Nano Banana / Midjourney / DALL-E)
  * to generate a clean 8-frame horizontal PNG strip for one part.
  */
-export const AI_CHARACTER_PROMPT_IMAGE = `Flat-shaded geometric paper-cutout 2D game sprite strip, thick cream sticker outline, facing right, pure solid #FFFFFF white background, NO shadows, NO text, NO grid lines.
-Horizontal 8-frame sprite strip (exact equal spacing left to right):
-- For HEAD (640x76): neutral, blink, talking half-open mouth, talking wide mouth, mischievous grin, surprised, angry, dizzy.
-- For LEGS (608x36): standing idle, 6-frame walking stride cycle, jumping tuck.
-- For ARM (736x52): idle arm, poke windup, pointing finger poking straight right, recoil, pointing, waving, hurt, cheering.
-Subject: [DESCRIBE YOUR CHARACTER PART HERE]`;
+export const AI_CHARACTER_PROMPT_IMAGE = `Use the attached Pokking Reference Sheet + Guide image as your exact spatial template.
+Redraw the sprite strip in flat-shaded Bauhaus geometric paper-cutout style with crisp cream (#FFF8EB) sticker outlines, facing RIGHT, on a PURE SOLID #FFFFFF WHITE background.
+Keep EVERY frame centered in its exact same horizontal slot (equal spacing left to right, NO drop shadows, NO grid lines, NO text labels in the final output image):
+- HEAD (8 frames): 0:idle, 1:blink, 2:talk half-open mouth, 3:talk wide mouth, 4:mischievous poke grin, 5:surprised, 6:angry, 7:dizzy.
+- LEGS (8 frames): 0:idle, 1..6:walking stride cycle, 7:jump tuck.
+- ARM (8 frames): 0:idle, 1:poke windup, 2:pointing finger poking straight right, 3:recoil, 4:pointing, 5:waving, 6:hurt, 7:cheering.
+- TORSO (8 frames): 0:idle, 1..6:walk sway, 7:hurt recoil.
+
+Character concept to draw: [DESCRIBE YOUR CHARACTER HERE]`;
 
 /**
  * Copy-paste prompt for ANY AI chat to write a playable/recordable POKSCRIPT cartoon.

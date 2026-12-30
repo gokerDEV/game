@@ -153,3 +153,78 @@ export async function removeSolidBackgroundToDataUrl(
   ctx.putImageData(imgData, 0, 0);
   return { dataUrl: canvas.toDataURL("image/png"), width: w, height: h };
 }
+
+/**
+ * Exports a part's current strip as a crisp transparent PNG Blob (2x scaled for sharp editing),
+ * OR as an AI Reference Sheet + Guide PNG with numbered cells & action labels underneath.
+ */
+export async function exportPartStripPng(params: {
+  src: string;
+  frames: number;
+  frameWidth: number;
+  frameHeight: number;
+  labels?: string[];
+  includeGuide?: boolean;
+  scale?: number;
+}): Promise<Blob> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = params.src;
+  });
+
+  const scale = params.scale ?? 2;
+  const count = Math.max(1, Math.floor(params.frames));
+  const cellW = Math.round(params.frameWidth * scale);
+  const cellH = Math.round(params.frameHeight * scale);
+  const labelBarH = params.includeGuide ? 28 : 0;
+  const totalW = cellW * count;
+  const totalH = cellH + labelBarH;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = totalW;
+  canvas.height = totalH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+  if (params.includeGuide) {
+    // Crisp white canvas for Image AI reference + subtle alternating cell tints
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, totalW, totalH);
+    for (let i = 0; i < count; i++) {
+      const x = i * cellW;
+      ctx.fillStyle = i % 2 === 0 ? "#fafafa" : "#f4f4f5";
+      ctx.fillRect(x, 0, cellW, cellH);
+      ctx.strokeStyle = "#d4d4d8";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(x + 1, 1, cellW - 2, cellH - 2);
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Draw the full strip cleanly into the cells
+  ctx.drawImage(img, 0, 0, img.naturalWidth, img.naturalHeight, 0, 0, totalW, cellH);
+
+  if (params.includeGuide) {
+    ctx.fillStyle = "#18181b";
+    ctx.fillRect(0, cellH, totalW, labelBarH);
+    ctx.font = '600 13px ui-monospace, SFMono-Regular, monospace';
+    ctx.fillStyle = "#fafafa";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < count; i++) {
+      const label = params.labels?.[i] ?? `${i}`;
+      ctx.fillText(label, i * cellW + cellW / 2, cellH + labelBarH / 2);
+    }
+  }
+
+  return await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Failed to export PNG blob"));
+    }, "image/png");
+  });
+}

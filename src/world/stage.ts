@@ -90,15 +90,15 @@ export function renderStage(
   const startWorldX = p.direction === 1 ? 0 : p.journey;
   const finishWorldX = p.direction === 1 ? p.journey : 0;
 
-  drawFlag(ctx, startWorldX - cameraX, groundY, "#dc2626", "START");
-  if (p.checkpointProgress > 80) {
+  drawFlag(ctx, startWorldX - cameraX, groundY, width, "#dc2626", "START");
+  if (p.checkpointProgress > 8) {
     const cpWorldX =
       p.direction === 1
         ? p.checkpointProgress
         : p.journey - p.checkpointProgress;
-    drawFlag(ctx, cpWorldX - cameraX, groundY, "#f59e0b", "");
+    drawFlag(ctx, cpWorldX - cameraX, groundY, width, "#f59e0b", "");
   }
-  drawFlag(ctx, finishWorldX - cameraX, groundY, "#fffdf7", "GOAL");
+  drawFlag(ctx, finishWorldX - cameraX, groundY, width, "#fffdf7", "GOAL");
 }
 
 function drawMountainLayer(
@@ -179,10 +179,11 @@ function drawFlag(
   ctx: CanvasRenderingContext2D,
   screenX: number,
   groundY: number,
+  stageWidth: number,
   flagColor: string,
   label: string,
 ): void {
-  if (screenX < -100 || screenX > ctx.canvas.width + 100) return;
+  if (screenX < -100 || screenX > stageWidth + 100) return;
   ctx.save();
   // Pole
   ctx.fillStyle = "#18181b";

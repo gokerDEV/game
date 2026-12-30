@@ -175,11 +175,14 @@ export function parsePokScript(source: string): ScriptParseResult {
         break;
       }
       case "say": {
-        const m = args.match(/^"([^"]+)"(?:\s+(\d+(?:\.\d+)?)s?)?$/);
+        // Supports: say "Hello!" [1.8s] [audio:/audio/hello.mp3]
+        const m = args.match(
+          /^"([^"]+)"(?:\s+(\d+(?:\.\d+)?)s?)?(?:\s+audio:(\S+))?$/i,
+        );
         if (!m) {
           issues.push({
             line: lineNo,
-            message: `say requires quoted text, e.g. 1.0s hero say "Hello!" 1.8s`,
+            message: `say requires quoted text, e.g. 1.0s hero say "Hello!" 1.8s [audio:/voice/line1.mp3]`,
           });
           return;
         }
@@ -188,7 +191,11 @@ export function parsePokScript(source: string): ScriptParseResult {
           actor,
           action: "say",
           text: m[1],
-          durationSec: parseSec(m[2], Math.max(1.4, Math.min(3.5, m[1].length * 0.065))),
+          durationSec: parseSec(
+            m[2],
+            Math.max(1.4, Math.min(3.5, m[1].length * 0.065)),
+          ),
+          ...(m[3] ? { audioUrl: m[3] } : {}),
         });
         break;
       }

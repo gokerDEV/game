@@ -17,11 +17,13 @@ import type {
   BeatCommand,
   CameraState,
   ChapterSpec,
+  Difficulty,
   Facing,
   FloatingPop,
   GamePhase,
   InputState,
   ObstacleRuntime,
+  ProjectileKind,
   ProjectileRuntime,
   PuppetRuntime,
   PuppetSpec,
@@ -86,6 +88,12 @@ export function createPuppetRuntime(params: {
   };
 }
 
+export const DIFFICULTY_TIME_MULTIPLIER: Record<Difficulty, number> = {
+  easy: 1.45,
+  normal: 1.0,
+  hard: 0.7,
+};
+
 export interface WorldOptions {
   chapter: ChapterSpec;
   roster: Record<string, PuppetSpec>;
@@ -94,6 +102,7 @@ export interface WorldOptions {
   bossSpecId: string;
   width: number;
   height: number;
+  difficulty?: Difficulty;
   carryoverEggs?: number;
   autoPlay?: boolean;
   onEvent?: (event: WorldEvent) => void;
@@ -102,6 +111,7 @@ export interface WorldOptions {
 export class GameWorld {
   readonly chapter: ChapterSpec;
   readonly realm: RealmTheme;
+  readonly difficulty: Difficulty;
   roster: Record<string, PuppetSpec>;
   width: number;
   height: number;
@@ -110,8 +120,12 @@ export class GameWorld {
   onEvent?: (event: WorldEvent) => void;
 
   phase: GamePhase = "intro";
+  failReason: "time" | "hp" | null = null;
   tick = 0;
   phaseTicks = 0;
+  playingTicks = 0;
+  timeLimitSec: number;
+  remainingTimeSec: number;
   boilFrame: 0 | 1 = 0;
   boilCounter = 0;
 
@@ -143,12 +157,20 @@ export class GameWorld {
   constructor(opts: WorldOptions) {
     this.chapter = opts.chapter;
     this.realm = REALMS[opts.chapter.realmId] ?? REALMS["skyfall-meadow"];
+    this.difficulty = opts.difficulty ?? "normal";
     this.roster = opts.roster;
     this.width = opts.width;
     this.height = opts.height;
     this.groundY = opts.height - 42;
     this.autoPlay = opts.autoPlay ?? false;
     this.onEvent = opts.onEvent;
+
+    // Base realistic speedrun par time per realm (~35-48s on Normal), scaled by difficulty
+    const baseSec = Math.max(28, Math.round(opts.chapter.journey / 62));
+    this.timeLimitSec = Math.round(
+      baseSec * DIFFICULTY_TIME_MULTIPLIER[this.difficulty],
+    );
+    this.remainingTimeSec = this.timeLimitSec;
 
     const dir = opts.chapter.direction;
     const startX = dir === 1 ? 140 : opts.chapter.journey - 140;
@@ -265,6 +287,36 @@ export class GameWorld {
   }
 
   /**
+   * Returns the retreat boundary progress (where the yellow flag stands).
+   * Trails behind the hero's furthest forward progress so the player clearly sees
+   * how far back they are allowed to walk.
+   */
+  getRetreatBoundaryProgress(): number {
+    return Math.max(0, this.maxProgress - this.width * 0.45);
+  }
+
+  /**
+   * Resizes the viewport cleanly (e.g. entering/exiting fullscreen) while keeping
+   * all grounded entities anchored to the new ground line.
+   */
+  resize(width: number, height: number): void {
+    const oldGroundY = this.groundY;
+    this.width = Math.max(320, Math.round(width));
+    this.height = Math.max(240, Math.round(height));
+    this.groundY = this.height - 42;
+    const dy = this.groundY - oldGroundY;
+    if (dy !== 0) {
+      this.hero.y += dy;
+      for (const e of this.enemies) e.y += dy;
+      for (const n of this.npcs) n.y += dy;
+      for (const o of this.obstacles) o.y += dy;
+      for (const p of this.projectiles) p.y += dy;
+      for (const pop of this.pops) pop.y += dy;
+    }
+    this.snapCamera();
+  }
+
+  /**
    * Advances simulation by 1 deterministic tick (1/30s).
    */
   step(rawInput: InputState): void {
@@ -327,7 +379,12 @@ export class GameWorld {
       if (actor.emoteTicks === 0) actor.emote = "none";
     }
     if (actor.speech) {
-      actor.speech.remainingTicks--;
+      if (!actor.speech.awaitingAudio) {
+        actor.speech.remainingTicks--;
+      } else {
+        // Safety fallback cap if audio hangs
+        actor.speech.remainingTicks--;
+      }
       if (actor.speech.remainingTicks <= 0) actor.speech = null;
     }
   }
@@ -350,7 +407,14 @@ export class GameWorld {
     this.applyVerticalPhysics(this.hero);
     for (const npc of this.npcs) this.applyVerticalPhysics(npc);
 
-    if (elapsedSec >= latestEndSec + 0.25 && this.hero.grounded) {
+    const anySpeechActive =
+      this.hero.speech !== null || this.npcs.some((n) => n.speech !== null);
+
+    if (
+      elapsedSec >= latestEndSec + 0.25 &&
+      this.hero.grounded &&
+      !anySpeechActive
+    ) {
       this.executedBeats.clear();
       this.phase = nextPhase;
       this.phaseTicks = 0;
@@ -396,10 +460,29 @@ export class GameWorld {
         const ticks = Math.max(18, Math.round((beat.durationSec ?? 1.8) * FIXED_FPS));
         actor.speech = {
           text: beat.text ?? "...",
-          remainingTicks: ticks,
+          remainingTicks: beat.audioUrl ? Math.max(ticks, FIXED_FPS * 12) : ticks,
           totalTicks: ticks,
+          audioUrl: beat.audioUrl,
+          awaitingAudio: Boolean(beat.audioUrl),
         };
-        this.emit({ type: "talk", actorId: actor.id });
+        this.emit({
+          type: "talk",
+          actorId: actor.id,
+          audioUrl: beat.audioUrl,
+          onAudioLoadedDurationSec: (durSec) => {
+            if (actor.speech && actor.speech.audioUrl === beat.audioUrl) {
+              const syncedTicks = Math.max(15, Math.ceil(durSec * FIXED_FPS) + 4);
+              actor.speech.remainingTicks = syncedTicks;
+              actor.speech.totalTicks = syncedTicks;
+            }
+          },
+          onAudioEnded: () => {
+            if (actor.speech && actor.speech.audioUrl === beat.audioUrl) {
+              actor.speech.remainingTicks = 2;
+              actor.speech.awaitingAudio = false;
+            }
+          },
+        });
         break;
       }
       case "emote": {
@@ -500,9 +583,47 @@ export class GameWorld {
     return true;
   }
 
+  private applyHeroHurt(label: string, stunTicks: number): void {
+    const hero = this.hero;
+    hero.stunTicks = stunTicks;
+    hero.hurtTicks = 16;
+    hero.hp = Math.max(0, hero.hp - 1);
+    hero.emotion = stunTicks >= 30 ? "dizzy" : "surprised";
+    hero.emotionTicks = stunTicks;
+    this.score = Math.max(0, this.score - 150);
+    this.camera.shakeTicks = 8;
+    this.camera.shakeIntensity = 5;
+    this.spawnPop(hero.x, hero.y - 125, `${label} -150`, "#ef4444");
+    this.emit({ type: "hurt", actorId: hero.id });
+
+    if (hero.hp <= 0) {
+      this.failReason = "hp";
+      this.phase = "failed";
+      this.phaseTicks = 0;
+      this.emit({ type: "chapter_fail" });
+    }
+  }
+
   private stepPlaying(input: InputState): void {
     const hero = this.hero;
     const heroSpec = this.getSpec(hero.specId);
+
+    // 0. Real countdown timer (speed matters; running out of time fails the realm!)
+    this.playingTicks++;
+    this.remainingTimeSec = Math.max(
+      0,
+      this.timeLimitSec - this.playingTicks / FIXED_FPS,
+    );
+    if (this.remainingTimeSec <= 0 && !this.autoPlay) {
+      this.failReason = "time";
+      this.phase = "failed";
+      this.phaseTicks = 0;
+      hero.activity = "stunned";
+      hero.emotion = "dizzy";
+      hero.emotionTicks = 90;
+      this.emit({ type: "chapter_fail" });
+      return;
+    }
 
     // 1. Hero horizontal movement + boiling sky flip
     let moveDir = 0;
@@ -526,11 +647,11 @@ export class GameWorld {
       hero.activity = hero.stunTicks > 0 ? "stunned" : "idle";
     }
 
-    // Clamp to chapter world bounds (respecting checkpoint back-buffer)
+    // Clamp to chapter world bounds (respecting yellow-flag retreat boundary)
     const dir = this.chapter.direction;
     const progress = this.getProgress();
     if (progress > this.maxProgress) this.maxProgress = progress;
-    const minBackProgress = Math.max(0, this.maxProgress - this.width * 0.45);
+    const minBackProgress = this.getRetreatBoundaryProgress();
 
     if (dir === 1) {
       hero.x = Math.max(
@@ -643,16 +764,10 @@ export class GameWorld {
           this.spawnPop(obs.x + obs.w / 2, obs.y - 10, "CRACK!", "#38bdf8");
           this.emit({ type: "stomp" });
         } else if (hero.stunTicks === 0) {
-          hero.stunTicks = 34;
-          hero.hurtTicks = 16;
-          hero.emotion = "dizzy";
-          hero.emotionTicks = 34;
           obs.dying = true;
           obs.dyingTicks = 12;
-          this.camera.shakeTicks = 8;
-          this.camera.shakeIntensity = 5;
-          this.spawnPop(hero.x, hero.y - 125, "OUCH!", "#ef4444");
-          this.emit({ type: "hurt", actorId: hero.id });
+          this.applyHeroHurt("OUCH!", 34);
+          if (this.phase === "failed") return;
         }
       }
     }
@@ -683,11 +798,11 @@ export class GameWorld {
         enemy.activity = "idle";
       }
 
-      // Shoot projectile when in view and ammo > 0
+      // Throw parabolic projectile (stone, arrow, or lobbed egg — real gravity arc!)
       if (enemy.fireCooldown > 0) enemy.fireCooldown--;
       if (
         absDist < this.width * 0.65 &&
-        absDist > 120 &&
+        absDist > 110 &&
         enemy.ammo > 0 &&
         enemy.fireCooldown === 0 &&
         enemy.hurtTicks === 0
@@ -695,16 +810,30 @@ export class GameWorld {
         enemy.ammo--;
         enemy.fireCooldown = enemy.role === "boss" ? 50 : 75;
         enemy.pokeTicks = 10;
+        const kinds: ProjectileKind[] = ["stone", "arrow", "egg"];
+        const kind = kinds[(this.chapter.index + this.projSeq) % kinds.length];
+        const vx = enemy.facing * (kind === "arrow" ? 9.5 : 6.8);
+        const vy = kind === "arrow" ? -5.8 : -10.4;
+        const gravity = kind === "arrow" ? 0.24 : 0.48;
         this.projectiles.push({
           id: `proj-${++this.projSeq}`,
           ownerId: enemy.id,
+          kind,
           x: enemy.x + enemy.facing * 42,
-          y: enemy.y - 68,
-          vx: enemy.facing * 6.4,
-          w: 12,
-          h: 5,
-          remainingRange: 480,
-          color: "#ef4444",
+          y: enemy.y - 82,
+          vx,
+          vy,
+          gravity,
+          w: kind === "arrow" ? 20 : 14,
+          h: kind === "arrow" ? 6 : 14,
+          remainingRange: 720,
+          color:
+            kind === "egg"
+              ? "#00a2e8"
+              : kind === "arrow"
+                ? "#f59e0b"
+                : "#71717a",
+          rotation: Math.atan2(vy, vx),
         });
         this.emit({ type: "shoot", actorId: enemy.id });
       }
@@ -715,24 +844,30 @@ export class GameWorld {
       const collideX = Math.abs(hero.x - enemy.x) < hHalfW + eHalfW - 18;
       const collideY = Math.abs(hero.y - enemy.y) < 88;
       if (collideX && collideY && hero.stunTicks === 0 && enemy.hurtTicks === 0) {
-        hero.stunTicks = 32;
-        hero.hurtTicks = 16;
         hero.vy = -8;
         hero.grounded = false;
         hero.x -= enemy.facing * -24;
         enemy.x += (hero.x < enemy.x ? 1 : -1) * 70;
-        this.camera.shakeTicks = 8;
-        this.camera.shakeIntensity = 5;
-        this.spawnPop(hero.x, hero.y - 125, "BONK!", "#ef4444");
-        this.emit({ type: "hurt", actorId: hero.id });
+        this.applyHeroHurt("BONK!", 32);
+        if (this.phase === "failed") return;
       }
     }
     this.enemies = this.enemies.filter((e) => !e.dying || e.dyingTicks > 0);
 
-    // 8. Projectiles
+    // 8. Parabolic Gravity Projectiles (stones, arrows, lobbed eggs)
     for (const proj of this.projectiles) {
       proj.x += proj.vx;
+      proj.y += proj.vy;
+      proj.vy += proj.gravity;
+      proj.rotation = Math.atan2(proj.vy, proj.vx);
       proj.remainingRange -= Math.abs(proj.vx);
+
+      // Hit ground -> remove cleanly
+      if (proj.y >= this.groundY - 4) {
+        proj.remainingRange = 0;
+        continue;
+      }
+
       const hitHero =
         Math.abs(proj.x - hero.x) < hHalfW - 4 &&
         proj.y >= hero.y - hHeight &&
@@ -740,14 +875,8 @@ export class GameWorld {
       if (hitHero) {
         proj.remainingRange = 0;
         if (hero.stunTicks === 0) {
-          hero.stunTicks = 28;
-          hero.hurtTicks = 14;
-          hero.emotion = "surprised";
-          hero.emotionTicks = 28;
-          this.camera.shakeTicks = 6;
-          this.camera.shakeIntensity = 4;
-          this.spawnPop(hero.x, hero.y - 125, "ZAP!", "#ef4444");
-          this.emit({ type: "hurt", actorId: hero.id });
+          this.applyHeroHurt("HIT!", 28);
+          if (this.phase === "failed") return;
         }
       }
     }
@@ -759,6 +888,12 @@ export class GameWorld {
 
     if (reachedGoal && !aliveBoss) {
       this.unbrokenCarryover = this.obstacles.filter((o) => !o.dying).length;
+      // Time-based speed bonus rewards fast clears!
+      const timeBonus = Math.round(this.remainingTimeSec * 40);
+      this.score += timeBonus;
+      if (timeBonus > 0) {
+        this.spawnPop(hero.x, hero.y - 140, `TIME +${timeBonus}`, "#34d399");
+      }
       this.hero.activity = "idle";
       if (this.chapter.outroBeats && this.chapter.outroBeats.length > 0) {
         this.phase = "outro";
@@ -828,7 +963,7 @@ export class GameWorld {
       journey: this.chapter.journey,
       direction: this.chapter.direction,
       boilFrame: this.boilFrame,
-      checkpointProgress: this.maxProgress,
+      checkpointProgress: this.getRetreatBoundaryProgress(),
       realm: this.realm,
       getImage,
     });
@@ -873,13 +1008,46 @@ export class GameWorld {
       }
     }
 
-    // 5. Projectiles
+    // 5. Thrown Parabolic Projectiles (geometric stones, arrows, eggs)
     for (const proj of this.projectiles) {
       const sx = proj.x - this.camera.x;
-      ctx.fillStyle = "#fff8eb";
-      ctx.fillRect(sx - 2, proj.y - 2, proj.w + 4, proj.h + 4);
-      ctx.fillStyle = proj.color;
-      ctx.fillRect(sx, proj.y, proj.w, proj.h);
+      ctx.save();
+      ctx.translate(sx, proj.y);
+      ctx.rotate(proj.rotation);
+      ctx.strokeStyle = "#18181b";
+      ctx.lineWidth = 2;
+      if (proj.kind === "arrow") {
+        // Shaft + triangular arrowhead + fletching
+        ctx.fillStyle = "#fff8eb";
+        ctx.fillRect(-12, -2, 20, 4);
+        ctx.fillStyle = proj.color;
+        ctx.beginPath();
+        ctx.moveTo(12, 0);
+        ctx.lineTo(4, -5);
+        ctx.lineTo(4, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (proj.kind === "egg") {
+        ctx.fillStyle = proj.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Angular geometric thrown stone
+        ctx.fillStyle = proj.color;
+        ctx.beginPath();
+        ctx.moveTo(-7, -3);
+        ctx.lineTo(-1, -8);
+        ctx.lineTo(7, -4);
+        ctx.lineTo(6, 5);
+        ctx.lineTo(-4, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // 6. Hero Puppet

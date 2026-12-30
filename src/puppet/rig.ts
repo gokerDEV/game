@@ -487,7 +487,8 @@ export function renderSpeechBubble(
   const boxW = contentW + padX * 2;
   const boxH = lines.length * lineHeight + padY * 2;
 
-  const canvasW = ctx.canvas.width || 960;
+  const dprScale = ctx.getTransform().a || 1;
+  const canvasW = (ctx.canvas.width || 960) / dprScale;
   let bx = anchorX - boxW / 2 + facing * 14;
   bx = Math.max(16, Math.min(canvasW - boxW - 16, bx));
   const by = Math.max(16, anchorY - boxH - 12);

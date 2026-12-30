@@ -35,6 +35,59 @@ export class CartoonSfx {
     return this.mediaDest.stream;
   }
 
+  playEvent(event: WorldEvent): void {
+    if (event.type === "talk" && event.audioUrl) {
+      this.playVoice(
+        event.audioUrl,
+        event.onAudioLoadedDurationSec,
+        event.onAudioEnded,
+      );
+      return;
+    }
+    this.play(event.type);
+  }
+
+  /**
+   * Plays a voice audio file synced to a speech bubble & routes it into
+   * the Web Audio recording stream so WebM exports include spoken dialogue!
+   */
+  playVoice(
+    url: string,
+    onDurationSec?: (sec: number) => void,
+    onEnded?: () => void,
+  ): void {
+    if (typeof window === "undefined" || typeof Audio === "undefined") return;
+    try {
+      const audio = new Audio(url);
+      audio.crossOrigin = "anonymous";
+      audio.muted = this.muted;
+      audio.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          onDurationSec?.(audio.duration);
+        }
+      });
+      audio.addEventListener("ended", () => onEnded?.());
+      audio.addEventListener("error", () => {
+        // Gracefully fall back to synth blip if audio file is missing
+        this.play("talk");
+      });
+
+      const ctx = this.ensureContext();
+      if (ctx) {
+        try {
+          const srcNode = ctx.createMediaElementSource(audio);
+          srcNode.connect(ctx.destination);
+          if (this.mediaDest) srcNode.connect(this.mediaDest);
+        } catch {
+          // Element plays directly through browser audio output
+        }
+      }
+      void audio.play().catch(() => this.play("talk"));
+    } catch {
+      this.play("talk");
+    }
+  }
+
   play(type: WorldEvent["type"]): void {
     if (this.muted) return;
     const ctx = this.ensureContext();
@@ -110,6 +163,15 @@ export class CartoonSfx {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
         osc.start(now);
         osc.stop(now + 0.11);
+        break;
+      case "chapter_fail":
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.32);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.36);
         break;
       case "enemy_down":
       case "chapter_clear":

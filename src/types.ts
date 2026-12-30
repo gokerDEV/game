@@ -7,6 +7,10 @@ export type PartSlot = "head" | "torso" | "legs" | "arm" | "prop";
 
 export type Facing = 1 | -1;
 
+export type Difficulty = "easy" | "normal" | "hard";
+
+export type ProjectileKind = "stone" | "arrow" | "egg";
+
 export type AspectPreset = "16:9" | "9:16";
 
 export type PuppetEmotion =
@@ -130,6 +134,8 @@ export interface PuppetRuntime {
     text: string;
     remainingTicks: number;
     totalTicks: number;
+    audioUrl?: string;
+    awaitingAudio?: boolean;
   } | null;
   /** Whether currently equipped with a prop (e.g. Sacred Scepter). */
   propVisible: boolean;
@@ -204,6 +210,8 @@ export interface BeatCommand {
   durationSec?: number;
   distance?: number;
   text?: string;
+  /** Optional voice audio URL (.mp3/.wav/.ogg). Bubble stays open while audio plays! */
+  audioUrl?: string;
   emotion?: PuppetEmotion;
   emote?: PuppetEmote;
   visible?: boolean;
@@ -288,13 +296,17 @@ export interface ObstacleRuntime {
 export interface ProjectileRuntime {
   id: string;
   ownerId: string;
+  kind: ProjectileKind;
   x: number;
   y: number;
   vx: number;
+  vy: number;
+  gravity: number;
   w: number;
   h: number;
   remainingRange: number;
   color: string;
+  rotation: number;
 }
 
 export interface FloatingPop {
@@ -334,6 +346,10 @@ export interface WorldEvent {
     | "enemy_down"
     | "talk"
     | "chapter_clear"
+    | "chapter_fail"
     | "shoot";
   actorId?: string;
+  audioUrl?: string;
+  onAudioLoadedDurationSec?: (durationSec: number) => void;
+  onAudioEnded?: () => void;
 }

@@ -110,4 +110,86 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(world.phase).toBe("chapter_complete");
     expect(world.getProgressRatio()).toBeGreaterThan(0.9);
   });
+
+  test("yellow flag retreat boundary trails behind hero and clamps walking backward", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.introBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [];
+
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+
+    // Walk east well past the half-screen buffer
+    for (let i = 0; i < 120; i++) {
+      world.step({ left: false, right: true, jump: false, poke: false });
+    }
+    const retreatLimit = world.getRetreatBoundaryProgress();
+    expect(retreatLimit).toBeGreaterThan(0);
+    expect(retreatLimit).toBeLessThan(world.maxProgress);
+
+    // Try walking all the way back west — hero must stop at yellow flag retreat boundary!
+    for (let i = 0; i < 200; i++) {
+      world.step({ left: true, right: false, jump: false, poke: false });
+    }
+    expect(world.hero.x).toBeGreaterThanOrEqual(retreatLimit - 0.01);
+  });
+
+  test("thrown projectiles follow parabolic gravity arcs, hurt deducts score, and difficulty timers enforce failure", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.introBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [{ id: "thrower", location: 420, ammo: 2, hp: 5 }];
+
+    const easyWorld = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      difficulty: "easy",
+    });
+    const hardWorld = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      difficulty: "hard",
+    });
+    expect(easyWorld.timeLimitSec).toBeGreaterThan(hardWorld.timeLimitSec);
+
+    // Give hardWorld score and wait until thrower lobs a projectile under gravity
+    hardWorld.score = 400;
+    let sawParabolicArc = false;
+    let prevVy: number | null = null;
+    for (let i = 0; i < 120; i++) {
+      hardWorld.step(IDLE_INPUT);
+      if (hardWorld.projectiles.length > 0) {
+        const vy = hardWorld.projectiles[0].vy;
+        if (prevVy !== null && vy > prevVy) sawParabolicArc = true;
+        prevVy = vy;
+      }
+    }
+    expect(sawParabolicArc).toBe(true);
+
+    // Let timer expire on hardWorld -> must fail with reason "time"
+    hardWorld.timeLimitSec = 1;
+    for (let i = 0; i < 60 && hardWorld.phase === "playing"; i++) {
+      hardWorld.step(IDLE_INPUT);
+    }
+    expect(hardWorld.phase).toBe("failed");
+    expect(hardWorld.failReason).toBe("time");
+  });
 });

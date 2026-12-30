@@ -50,4 +50,15 @@ aspect: 4:3
     expect(events).toContain("jump");
     expect(director.getProgress()).toBe(1);
   });
+
+  test("parses voice-synced say audio URLs in POKSCRIPT v1", () => {
+    const parsed = parsePokScript(`title: Voice Test
+aspect: 16:9
+realm: skyfall-meadow
+cast:
+  king: king_classic @ x:200 face:right
+0.5s king say "They poke everything!" audio:/audio/intro-1.mp3`);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.script.beats[0].audioUrl).toBe("/audio/intro-1.mp3");
+  });
 });
