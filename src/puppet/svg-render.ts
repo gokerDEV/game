@@ -121,7 +121,7 @@ export interface RenderPuppetSvgOptions {
 
 /**
  * Deterministically renders an assembled PuppetSpec as a standalone SVG string
- * matching `rig.ts` socket coordinates and Z-order (`legs -> prop -> arm -> torso -> head`).
+ * matching `rig.ts` socket coordinates and Z-order (`legs -> prop -> arm -> head -> torso -> crown`).
  */
 export function renderPuppetToSvg(
   spec: PuppetSpec,
@@ -250,15 +250,20 @@ export function renderPuppetToSvg(
   );
 
   const hs = parts.head.scale ?? 1;
-  const crownBaseX = relNeckX + (40 - parts.head.pivot.x) * hs;
-  const crownBaseY = relNeckY + (7.5 - parts.head.pivot.y) * hs;
+  const hasCrownImg = Boolean(spec.crownSrc);
+  const crownBaseX = relNeckX + ((hasCrownImg ? 41 : 40) - parts.head.pivot.x) * hs;
+  const crownBaseY = relNeckY + ((hasCrownImg ? 10 : 7) - parts.head.pivot.y) * hs;
   const crownPoly =
     "-33,2.5 -39,-25 -20,-11 -14,-20 -6,-11 1,-34 10,-12 18,-20 23,-12 38,-26 33,0";
   const crownSvg = actor.crownVisible
-    ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)})">
-        <polygon points="${crownPoly}" fill="#fff8eb" stroke="#fff8eb" stroke-width="5.2" stroke-linejoin="miter" stroke-miterlimit="6"/>
-        <polygon points="${crownPoly}" fill="#FBB040"/>
-      </g>`
+    ? hasCrownImg
+      ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)})">
+          <image href="${spec.crownSrc}" x="${(-38 * hs).toFixed(2)}" y="${(-42 * hs).toFixed(2)}" width="${(76 * hs).toFixed(2)}" height="${(46 * hs).toFixed(2)}"/>
+        </g>`
+      : `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)}) rotate(-3.5)">
+          <polygon points="${crownPoly}" fill="#fff8eb" stroke="#fff8eb" stroke-width="5.2" stroke-linejoin="miter" stroke-miterlimit="6"/>
+          <polygon points="${crownPoly}" fill="#FBB040"/>
+        </g>`
     : "";
 
   const socketsOverlay = opts?.showSockets
@@ -274,11 +279,9 @@ export function renderPuppetToSvg(
   const bgRect = opts?.background
     ? `<rect width="${w}" height="${h}" fill="${opts.background}"/>`
     : "";
-  const isCrouching = pose.crouchOffsetY > 0;
   const groundEl =
     opts?.showGround !== false
-      ? `<line x1="20" y1="${footY}" x2="${w - 20}" y2="${footY}" stroke="#c8b89d" stroke-width="2" stroke-dasharray="4 4"/>
-         <ellipse cx="${footX}" cy="${footY + 1}" rx="${(isCrouching ? 36 : 32) * effectiveScale}" ry="${5.5 * effectiveScale}" fill="rgba(28,25,23,0.14)"/>`
+      ? `<line x1="20" y1="${footY}" x2="${w - 20}" y2="${footY}" stroke="#c8b89d" stroke-width="2" stroke-dasharray="4 4"/>`
       : "";
   const labelEl = opts?.label
     ? `<text x="${w / 2}" y="${h - 10}" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#645c52">${opts.label}</text>`
@@ -292,8 +295,8 @@ export function renderPuppetToSvg(
       <g transform="translate(${hipX.toFixed(2)},${(hipY + pose.torsoBobY + pose.crouchOffsetY).toFixed(2)}) rotate(${torsoTiltDeg})">
         ${propSvg}
         ${armSvg}
-        ${torsoSvg}
         ${headSvg}
+        ${torsoSvg}
         ${crownSvg}
         ${socketsOverlay}
       </g>
@@ -358,7 +361,7 @@ export function buildAssemblyGuideSvg(spec: PuppetSpec): string {
       crownVisible: true,
       showSockets: true,
       background: "#fff9ee",
-      label: "Z: legs -> prop -> arm -> torso -> head -> crown",
+      label: "Z: legs -> prop -> arm -> head -> torso -> crown",
     }),
   ).inner;
 
@@ -384,11 +387,11 @@ export function buildAssemblyGuideSvg(spec: PuppetSpec): string {
 
       <text x="18" y="28" font-weight="700" font-size="13">1. Z-ORDER (BACK TO FRONT)</text>
       <text x="18" y="49" fill="#645c52">Layer 1 (Back):  legs  -> grounded at feet y=0</text>
-      <text x="18" y="67" fill="#645c52">Layer 2:         prop  -> mounted to arm hand socket</text>
+      <text x="18" y="67" fill="#645c52">Layer 2:         prop  -> weapon at knuckles (behind arm)</text>
       <text x="18" y="85" fill="#c2302b" font-weight="700">Layer 3:         arm   -> BEHIND torso! (far/left poke arm)</text>
-      <text x="18" y="103" fill="#645c52">Layer 4:         torso -> near pocket arm covers shoulder seam</text>
-      <text x="18" y="121" fill="#645c52">Layer 5:         head  -> mounted seamlessly to neck socket</text>
-      <text x="18" y="137" fill="#b45309" font-weight="700">Layer 6 (Front): crown -> worn frontmost on top of head</text>
+      <text x="18" y="103" fill="#c2302b" font-weight="700">Layer 4:         head  -> BEHIND torso! (collar overlaps chin)</text>
+      <text x="18" y="121" fill="#645c52">Layer 5:         torso -> slides down OVER legs on crouch</text>
+      <text x="18" y="137" fill="#b45309" font-weight="700">Layer 6 (Front): crown -> tilted slightly on top of head</text>
 
       <line x1="18" y1="148" x2="474" y2="148" stroke="#dfd3bd"/>
 

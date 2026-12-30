@@ -89,6 +89,8 @@ export interface PuppetSpec {
   };
   /** Active poke reach in logical pixels beyond the front collider edge. */
   pokeReach?: number;
+  /** Optional custom Crown image URL (drawn frontmost above head when crownVisible is true). */
+  crownSrc?: string;
   sockets: PuppetSockets;
   parts: {
     head: PartModuleSpec;

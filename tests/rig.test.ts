@@ -153,8 +153,8 @@ describe("@goker/game puppet rig & validator", () => {
       "legs",
       "prop",
       "arm",
-      "torso",
       "head",
+      "torso",
       "crown",
     ]);
 
@@ -199,7 +199,7 @@ describe("@goker/game puppet rig & validator", () => {
     renderPuppet(mockCtx, actor, king, () => undefined, {
       onDrawLayer: (l) => layers.push(l),
     });
-    expect(layers).toEqual(["legs", "prop", "arm", "torso", "head", "crown"]);
+    expect(layers).toEqual(["legs", "prop", "arm", "head", "torso", "crown"]);
 
     // Verify deterministic SVG compositor & schema
     const previewSvg = renderPuppetToSvg(king, { activity: "poke", showSockets: true });

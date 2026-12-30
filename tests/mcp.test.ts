@@ -85,8 +85,8 @@ cast:
       "legs",
       "prop",
       "arm",
-      "torso",
       "head",
+      "torso",
       "crown",
     ]);
 

@@ -195,34 +195,37 @@ function buildTorsoStrip(p: CutoutPalette): string {
 
 /**
  * Generates an 8-frame horizontal legs strip (8 x 76x36 = 608x36):
- * 0: idle, 1-6: 6-frame geometric stride cycle, 7: jump tuck
- *
- * Exact crimson pants + sharp black wedge boots from goker's king.svg!
- * Standing boot soles rest cleanly at y = 35.5 (ground line y = 36).
+ * Smooth heel-toe stride cycle matching goker's original legs.png (zero crossed bowtie legs!).
  */
 function buildLegsStrip(p: CutoutPalette): string {
   const fw = 76;
   const fh = 36;
-  // [backBootX, backBootY, frontBootX, frontBootY]
-  const poses: Array<[number, number, number, number]> = [
-    [6, 33, 50, 33], // 0 idle (exact king.svg stance + room for bottom sticker stroke!)
-    [4, 33, 53, 30], // 1 walk (strictly inside [4..73] -> zero cross-cell stroke bleed!)
-    [14, 29, 46, 33], // 2 walk
-    [26, 33, 36, 28], // 3 walk
-    [48, 33, 8, 30], // 4 walk
-    [52, 31, 5, 33], // 5 walk
-    [36, 29, 20, 33], // 6 walk
-    [10, 25, 51, 23], // 7 jump tuck
+  // [backBootX, backBootLiftY, backBootTiltDeg, frontBootX, frontBootLiftY, frontBootTiltDeg]
+  const poses: Array<[number, number, number, number, number, number]> = [
+    [6, 0, 0, 50, 0, 0], // 0: neutral stance
+    [5, -1, 4, 51, -1, -4], // 1: heel lift
+    [6, -2, 8, 50, 0, 0], // 2: back step
+    [8, -3, 10, 48, 0, 3], // 3: mid stride
+    [10, -2, 6, 46, -2, -6], // 4: pass
+    [8, 0, 0, 49, -3, -10], // 5: front lift
+    [6, 0, -2, 51, -2, -6], // 6: reach
+    [9, -6, 8, 49, -7, -10], // 7: jump tuck
   ];
 
-  const frames = poses.map(([bx, by, fx, fy], i) => {
+  const frames = poses.map(([bx, bLift, bRot, fx, fLift, fRot], i) => {
     const x0 = i * fw;
+    const by = 33 + bLift;
+    const fy = 33 + fLift;
     const legShapes = `
-      <polygon points="10,4 66,4 66,24 ${fx + 14},${fy - 8} ${fx + 2},${fy - 11} 44,15 ${bx + 24},${by - 9} ${bx + 1},${by - 12} 6,13" fill="${p.pants}"/>
-      <polygon points="${bx},${by - 9} ${bx + 25},${by - 5} ${bx + 25},${by} ${bx},${by}" fill="${p.boot}"/>
-      <polygon points="${fx},${fy - 8} ${fx + 20},${fy - 3} ${fx + 20},${fy} ${fx},${fy}" fill="${p.boot}"/>
+      <polygon points="10,4 66,4 66,22 ${fx + 14},${fy - 8} ${fx + 2},${fy - 10} 44,15 ${bx + 24},${by - 8} ${bx + 1},${by - 10} 6,13" fill="${p.pants}"/>
+      <g transform="translate(${bx + 12},${by - 4}) rotate(${bRot})">
+        <polygon points="-12,-5 13,-1 13,4 -12,4" fill="${p.boot}"/>
+      </g>
+      <g transform="translate(${fx + 10},${fy - 4}) rotate(${fRot})">
+        <polygon points="-10,-4 10,1 10,4 -10,4" fill="${p.boot}"/>
+      </g>
     `;
-    return `<g transform="translate(${x0},0)">${stickerWrap(legShapes, p.outline, 5.2, "round")}</g>`;
+    return `<g transform="translate(${x0},0)">${stickerWrap(legShapes, p.outline, 5.0, "round")}</g>`;
   });
 
   return svgToDataUrl(
@@ -260,22 +263,22 @@ function buildPokeArmStrip(p: CutoutPalette): string {
   }
 
   const rawFrames: string[] = [
-    // 0: idle (slight gentle elbow dip + closed fist)
-    `<polygon points="4,22 28,28 54,27 55,34 27,37 4,32" fill="${p.jacketShadow}"/>${drawFist(59, 29, -12, false)}`,
-    // 1: windup (sharp V-elbow pulled back ready to thrust!)
-    `<polygon points="4,20 20,33 38,21 43,27 20,42 4,29" fill="${p.jacketShadow}"/>${drawFist(44, 21, -24, false)}`,
-    // 2: POKE! (full straight extension + crisp pointing finger!)
-    `<polygon points="4,21 63,22 64,29 4,31" fill="${p.jacketShadow}"/>${drawFist(68, 25, -4, true)}`,
-    // 3: recoil (returning dip)
-    `<polygon points="4,22 26,29 52,28 53,35 25,38 4,32" fill="${p.jacketShadow}"/>${drawFist(57, 30, -14, false)}`,
-    // 4: point (long reach angled slightly upward)
-    `<polygon points="4,23 36,26 66,18 68,25 36,34 4,33" fill="${p.jacketShadow}"/>${drawFist(71, 19, -22, false)}`,
-    // 5: wave (angled up cleanly)
-    `<polygon points="4,24 30,21 56,8 60,15 32,29 4,33" fill="${p.jacketShadow}"/>${drawFist(61, 9, -38, false)}`,
-    // 6: hurt (tight defensive bend up)
-    `<polygon points="4,22 24,25 40,12 46,17 26,34 4,31" fill="${p.jacketShadow}"/>${drawFist(47, 11, -48, false)}`,
-    // 7: cheer (triumphant salute holding sword high!)
-    `<polygon points="4,24 32,19 58,6 62,13 34,27 4,33" fill="${p.jacketShadow}"/>${drawFist(63, 7, -42, false)}`,
+    // 0: idle (fist front at 60, 27 — exact match to goker's king-arm.png!)
+    `<polygon points="7,22 28,28 45,26 46,33 27,36 7,31" fill="${p.jacketShadow}"/>${drawFist(48, 27, -10, false)}`,
+    // 1: windup (fist front at 43, 21)
+    `<polygon points="4,22 18,34 30,22 35,28 18,41 4,30" fill="${p.jacketShadow}"/>${drawFist(32, 21, -24, false)}`,
+    // 2: POKE! (full reach — fist front at 80, 22 + pointing finger!)
+    `<polygon points="6,21 66,21 66,28 6,30" fill="${p.jacketShadow}"/>${drawFist(68, 22, -4, true)}`,
+    // 3: recoil (fist front at 65, 28)
+    `<polygon points="10,22 30,29 50,27 51,34 29,37 10,31" fill="${p.jacketShadow}"/>${drawFist(53, 28, -12, false)}`,
+    // 4: point (fist front at 77, 17)
+    `<polygon points="8,23 36,26 62,16 64,23 36,33 8,32" fill="${p.jacketShadow}"/>${drawFist(65, 17, -22, false)}`,
+    // 5: wave (fist top-front at 61, 6)
+    `<polygon points="8,24 30,21 50,8 54,15 32,29 8,33" fill="${p.jacketShadow}"/>${drawFist(51, 8, -42, false)}`,
+    // 6: hurt (fist top-front at 50, 9)
+    `<polygon points="10,22 24,25 38,11 43,17 26,33 10,30" fill="${p.jacketShadow}"/>${drawFist(40, 11, -50, false)}`,
+    // 7: cheer (fist top-front at 60, 6 — raised sword salute!)
+    `<polygon points="6,24 30,20 50,8 54,15 32,28 6,33" fill="${p.jacketShadow}"/>${drawFist(50, 8, -46, false)}`,
   ];
 
   const frames = rawFrames.map(
@@ -309,10 +312,18 @@ export function createGeometricPuppetSpec(
   palette: CutoutPalette,
   options?: {
     scale?: number;
-    useClassicImages?: { head?: string; torso?: string; legs?: string };
+    useClassicImages?: {
+      head?: string;
+      headFrames?: number;
+      torso?: string;
+      legs?: string;
+      arm?: string;
+      crown?: string;
+    };
   },
 ): PuppetSpec {
   const classic = options?.useClassicImages;
+  const usingClassicKing = Boolean(classic?.torso && classic?.legs);
   return {
     schemaVersion: 1,
     id,
@@ -322,21 +333,30 @@ export function createGeometricPuppetSpec(
     scale: options?.scale ?? 1,
     collider: { width: 72, height: 122 },
     pokeReach: 56,
-    // Exact zero-gap interlocking sockets matching king.svg!
-    sockets: {
-      neck: { x: 40, y: 13.5 },
-      shoulder: { x: 70, y: 28 },
-      hip: { x: 38, y: 46 },
-      hand: { x: 74, y: 25 },
-    },
+    ...(classic?.crown ? { crownSrc: classic.crown } : {}),
+    // Exact zero-gap interlocking sockets calibrated from King.class.ts & king-arm.png!
+    sockets: usingClassicKing
+      ? {
+          neck: { x: 40, y: 14 },
+          shoulder: { x: 64, y: 28 },
+          hip: { x: 44, y: 46 },
+          hand: { x: 60, y: 27 },
+        }
+      : {
+          neck: { x: 40, y: 13.5 },
+          shoulder: { x: 64, y: 28 },
+          hip: { x: 38, y: 46 },
+          hand: { x: 60, y: 27 },
+        },
     parts: {
       head: classic?.head
         ? {
             src: classic.head,
-            frames: 1,
-            frameWidth: 76,
-            frameHeight: 67,
-            pivot: { x: 36, y: 58 },
+            frames: classic.headFrames ?? 8,
+            frameWidth: 80,
+            frameHeight: 76,
+            pivot: { x: 35, y: 60 },
+            scale: 1.12,
           }
         : {
             src: buildHeadStrip(palette),
@@ -366,7 +386,7 @@ export function createGeometricPuppetSpec(
             frames: 8,
             frameWidth: 75,
             frameHeight: 33,
-            pivot: { x: 37, y: 6 },
+            pivot: { x: 37, y: 3 },
           }
         : {
             src: buildLegsStrip(palette),
@@ -375,17 +395,25 @@ export function createGeometricPuppetSpec(
             frameHeight: 36,
             pivot: { x: 32, y: 4 },
           },
-      arm: {
-        src: buildPokeArmStrip(palette),
-        frames: 8,
-        frameWidth: 92,
-        frameHeight: 52,
-        pivot: { x: 10, y: 28 },
-      },
+      arm: classic?.arm
+        ? {
+            src: classic.arm,
+            frames: 8,
+            frameWidth: 92,
+            frameHeight: 52,
+            pivot: { x: 12, y: 28 },
+          }
+        : {
+            src: buildPokeArmStrip(palette),
+            frames: 8,
+            frameWidth: 92,
+            frameHeight: 52,
+            pivot: { x: 12, y: 28 },
+          },
       prop: {
         src: buildScepterProp(palette),
         frames: 1,
-        frameWidth: 62,
+        frameWidth: 64,
         frameHeight: 28,
         pivot: { x: 2, y: 14 },
       },
@@ -404,7 +432,7 @@ export function createBuiltinPuppets(options?: {
   const kingClassic = createGeometricPuppetSpec(
     "king_classic",
     "Classic POKKING",
-    "The original geometric cutout King faithfully built from goker's vector artwork with 8-frame expressions and handle-free sword mount.",
+    "The original geometric cutout King using goker's exact 8-frame head, arm, torso, legs & crown artwork.",
     {
       skin: "#F6C0A5",
       hair: "#FBB040",
@@ -422,8 +450,12 @@ export function createBuiltinPuppets(options?: {
     base
       ? {
           useClassicImages: {
+            head: `${base}/king-head.png`,
+            headFrames: 8,
             torso: `${base}/torso.png`,
             legs: `${base}/legs.png`,
+            arm: `${base}/king-arm.png`,
+            crown: `${base}/king-crown.png`,
           },
         }
       : undefined,

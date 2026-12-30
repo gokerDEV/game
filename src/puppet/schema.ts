@@ -15,9 +15,9 @@ export const CHARACTER_V1_SCHEMA_ID =
 
 export const CANONICAL_SOCKETS = {
   neck: { x: 40, y: 13.5 },
-  shoulder: { x: 70, y: 28 },
+  shoulder: { x: 64, y: 28 },
   hip: { x: 38, y: 46 },
-  hand: { x: 74, y: 25 },
+  hand: { x: 60, y: 27 },
 } as const;
 
 export const CANONICAL_PART_DIMS: Record<
@@ -27,8 +27,8 @@ export const CANONICAL_PART_DIMS: Record<
   head: { frames: 8, frameWidth: 80, frameHeight: 76, pivot: { x: 34, y: 59 } },
   torso: { frames: 8, frameWidth: 78, frameHeight: 56, pivot: { x: 39, y: 28 } },
   legs: { frames: 8, frameWidth: 76, frameHeight: 36, pivot: { x: 32, y: 4 } },
-  arm: { frames: 8, frameWidth: 92, frameHeight: 52, pivot: { x: 10, y: 28 } },
-  prop: { frames: 1, frameWidth: 62, frameHeight: 28, pivot: { x: 2, y: 14 } },
+  arm: { frames: 8, frameWidth: 92, frameHeight: 52, pivot: { x: 12, y: 28 } },
+  prop: { frames: 1, frameWidth: 64, frameHeight: 28, pivot: { x: 2, y: 14 } },
 };
 
 const point2DSchema = {
