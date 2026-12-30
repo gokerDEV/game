@@ -385,21 +385,22 @@ export function buildAssemblyGuideSvg(spec: PuppetSpec): string {
       <text x="18" y="67" fill="#645c52">Layer 2:         prop  -> mounted to arm hand socket</text>
       <text x="18" y="85" fill="#c2302b" font-weight="700">Layer 3:         arm   -> BEHIND torso! (far/left poke arm)</text>
       <text x="18" y="103" fill="#645c52">Layer 4:         torso -> near pocket arm covers shoulder seam</text>
-      <text x="18" y="121" fill="#645c52">Layer 5 (Front): head  -> mounted to neck socket</text>
+      <text x="18" y="121" fill="#645c52">Layer 5:         head  -> mounted seamlessly to neck socket</text>
+      <text x="18" y="137" fill="#b45309" font-weight="700">Layer 6 (Front): crown -> worn frontmost on top of head</text>
 
-      <line x1="18" y1="138" x2="474" y2="138" stroke="#dfd3bd"/>
+      <line x1="18" y1="148" x2="474" y2="148" stroke="#dfd3bd"/>
 
-      <text x="18" y="160" font-weight="700" font-size="13">2. EXACT ENGINE SOCKETS (LOCAL FRAME PX)</text>
-      <circle cx="24" cy="179" r="5" fill="#3b82f6"/><text x="36" y="183">neck     (in torso): x=${s.neck.x}, y=${s.neck.y}  &lt;- head.pivot (${p.head.pivot.x},${p.head.pivot.y})</text>
-      <circle cx="24" cy="201" r="5" fill="#10b981"/><text x="36" y="205">shoulder (in torso): x=${s.shoulder.x}, y=${s.shoulder.y}  &lt;- arm.pivot  (${p.arm.pivot.x},${p.arm.pivot.y})</text>
-      <circle cx="24" cy="223" r="5" fill="#ef4444"/><text x="36" y="227">hip      (in torso): x=${s.hip.x}, y=${s.hip.y}  &lt;- legs.pivot (${p.legs.pivot.x},${p.legs.pivot.y})</text>
-      <circle cx="24" cy="245" r="5" fill="#f59e0b"/><text x="36" y="249">hand     (in arm):   x=${s.hand.x}, y=${s.hand.y}  &lt;- prop.pivot (${p.prop?.pivot.x ?? 10},${p.prop?.pivot.y ?? 14})</text>
+      <text x="18" y="168" font-weight="700" font-size="13">2. EXACT ENGINE SOCKETS (LOCAL FRAME PX)</text>
+      <circle cx="24" cy="187" r="5" fill="#3b82f6"/><text x="36" y="191">neck     (in torso): x=${s.neck.x}, y=${s.neck.y}  &lt;- head.pivot (${p.head.pivot.x},${p.head.pivot.y})</text>
+      <circle cx="24" cy="209" r="5" fill="#10b981"/><text x="36" y="213">shoulder (in torso): x=${s.shoulder.x}, y=${s.shoulder.y}  &lt;- arm.pivot  (${p.arm.pivot.x},${p.arm.pivot.y})</text>
+      <circle cx="24" cy="231" r="5" fill="#ef4444"/><text x="36" y="235">hip      (in torso): x=${s.hip.x}, y=${s.hip.y}  &lt;- legs.pivot (${p.legs.pivot.x},${p.legs.pivot.y})</text>
+      <circle cx="24" cy="253" r="5" fill="#f59e0b"/><text x="36" y="257">hand     (in arm):   x=${s.hand.x}, y=${s.hand.y}  &lt;- prop.pivot (${p.prop?.pivot.x ?? 2},${p.prop?.pivot.y ?? 14})</text>
 
-      <line x1="18" y1="264" x2="474" y2="264" stroke="#dfd3bd"/>
+      <line x1="18" y1="270" x2="474" y2="270" stroke="#dfd3bd"/>
 
-      <text x="18" y="286" font-weight="700" font-size="13">3. STRIP DIMENSIONS (1 OR 8 HORIZONTAL FRAMES)</text>
-      <text x="18" y="306" font-size="11" fill="#645c52">head: 80x76 (640x76) | torso: 78x56 (624x56)</text>
-      <text x="18" y="322" font-size="11" fill="#645c52">legs: 76x36 (608x36) | arm:   92x52 (736x52) | prop: 64x28</text>
+      <text x="18" y="290" font-weight="700" font-size="13">3. STRIP DIMENSIONS (1 OR 8 HORIZONTAL FRAMES)</text>
+      <text x="18" y="308" font-size="11" fill="#645c52">head: 80x76 (640x76) | torso: 78x56 (624x56)</text>
+      <text x="18" y="324" font-size="11" fill="#645c52">legs: 76x36 (608x36) | arm:   92x52 (736x52) | prop: 62x28</text>
     </g>
   </svg>`;
 }

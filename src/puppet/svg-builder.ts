@@ -328,9 +328,9 @@ export function createGeometricPuppetSpec(
     // Exact zero-gap interlocking sockets matching king.svg!
     sockets: {
       neck: { x: 40, y: 12 },
-      shoulder: { x: 64, y: 24 },
+      shoulder: { x: 70, y: 28 },
       hip: { x: 38, y: 46 },
-      hand: { x: 66, y: 25 },
+      hand: { x: 74, y: 25 },
     },
     parts: {
       head: classic?.head

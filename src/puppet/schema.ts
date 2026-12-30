@@ -15,9 +15,9 @@ export const CHARACTER_V1_SCHEMA_ID =
 
 export const CANONICAL_SOCKETS = {
   neck: { x: 40, y: 12 },
-  shoulder: { x: 64, y: 24 },
+  shoulder: { x: 70, y: 28 },
   hip: { x: 38, y: 46 },
-  hand: { x: 66, y: 25 },
+  hand: { x: 74, y: 25 },
 } as const;
 
 export const CANONICAL_PART_DIMS: Record<
