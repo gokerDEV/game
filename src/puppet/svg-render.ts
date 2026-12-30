@@ -20,7 +20,6 @@ import { PUPPET_LAYER_ORDER, resolvePuppetPose } from "./rig";
 import {
   AI_CHARACTER_PROMPT_IMAGE,
   AI_CHARACTER_PROMPT_JSON,
-  PART_FRAME_LABELS,
   buildPartGuideSvg,
 } from "./svg-builder";
 
@@ -126,8 +125,9 @@ export function renderPuppetToSvg(
   const w = opts?.width ?? 260;
   const h = opts?.height ?? 240;
   const scale = opts?.scale ?? 1.35;
-  const footX = w * 0.45;
-  const footY = h - 36;
+  const reachesFar = opts?.activity === "poke" || opts?.propVisible;
+  const footX = w * (reachesFar ? 0.34 : 0.44);
+  const footY = h - 38;
   const facing = opts?.facing ?? 1;
 
   const actor = createPuppetRuntime({
@@ -202,7 +202,7 @@ export function renderPuppetToSvg(
     (parts.arm.offset?.y ?? 0);
 
   const legsSvg = isCrouching
-    ? `<g transform="scale(1.12,0.62)">${renderPartSvgFragment(parts.legs, pose.legsFrame, hipX / 1.12, hipY / 0.62)}</g>`
+    ? `<g transform="scale(1.1,0.72)">${renderPartSvgFragment(parts.legs, pose.legsFrame, hipX / 1.1, hipY / 0.72)}</g>`
     : renderPartSvgFragment(parts.legs, pose.legsFrame, hipX, hipY);
 
   const propSvg = activeProp
@@ -284,11 +284,11 @@ export function renderAnimationSheetSvg(spec: PuppetSpec): string {
     { title: "WALK", opts: { activity: "walk", walkPhase: 1 } },
     { title: "JUMP", opts: { activity: "jump" } },
     { title: "CROUCH", opts: { activity: "crouch" } },
-    { title: "POKE!", opts: { activity: "poke", pokeTicks: 6, propVisible: true } },
+    { title: "POKE!", opts: { activity: "poke", pokeTicks: 6, propVisible: false } },
     { title: "TALK", opts: { activity: "idle", emotion: "talkWide" } },
   ];
-  const cellW = 200;
-  const cellH = 210;
+  const cellW = 210;
+  const cellH = 215;
   const totalW = cellW * panels.length;
 
   const cells = panels
@@ -296,7 +296,7 @@ export function renderAnimationSheetSvg(spec: PuppetSpec): string {
       const panelSvg = renderPuppetToSvg(spec, {
         width: cellW,
         height: cellH,
-        scale: 1.05,
+        scale: 1.0,
         background: idx % 2 === 0 ? "#faf4e8" : "#f4ecdd",
         label: p.title,
         ...p.opts,
@@ -324,12 +324,12 @@ export function buildAssemblyGuideSvg(spec: PuppetSpec): string {
   const assembled = extractSvgInner(
     renderPuppetToSvg(spec, {
       width: 340,
-      height: 360,
-      scale: 1.85,
+      height: 332,
+      scale: 1.42,
       propVisible: true,
       showSockets: true,
       background: "#fff9ee",
-      label: "ASSEMBLED (Z: legs -> prop -> arm -> torso -> head)",
+      label: "Z: legs -> prop -> arm -> torso -> head",
     }),
   ).inner;
 
@@ -436,7 +436,7 @@ export function buildDoDontGuideSvgs(spec: PuppetSpec): {
     renderPuppetToSvg(spec, {
       width: 220,
       height: 210,
-      scale: 1.15,
+      scale: 0.98,
       activity: "poke",
       pokeTicks: 6,
       background: "#fff9ee",

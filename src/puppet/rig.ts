@@ -191,7 +191,7 @@ export function resolvePuppetPose(
   const headFrame = clampFrame(HEAD_FRAMES[emotion], spec.parts.head.frames);
 
   // --- PROCEDURAL MICRO-MOTION (gives 1-frame parts life!) ---
-  const crouchOffsetY = isCrouching ? 28 : 0;
+  const crouchOffsetY = isCrouching ? 18 : 0;
 
   const torsoBobY = isCrouching
     ? 0
@@ -368,15 +368,15 @@ export function renderPuppet(
   options?.onDrawLayer?.("legs");
   ctx.save();
   if (isCrouching) {
-    ctx.scale(1.12, 0.62);
+    ctx.scale(1.1, 0.72);
   }
   drawPart(
     ctx,
     getImage(parts.legs.src),
     parts.legs,
     pose.legsFrame,
-    hipX / (isCrouching ? 1.12 : 1),
-    hipY / (isCrouching ? 0.62 : 1),
+    hipX / (isCrouching ? 1.1 : 1),
+    hipY / (isCrouching ? 0.72 : 1),
     0,
     0,
     0,
