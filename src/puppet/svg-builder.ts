@@ -209,7 +209,7 @@ function buildLegsStrip(p: CutoutPalette): string {
     [10, -2, 6, 46, -2, -6], // 4: pass
     [8, 0, 0, 49, -3, -10], // 5: front lift
     [6, 0, -2, 51, -2, -6], // 6: reach
-    [9, -6, 8, 49, -7, -10], // 7: jump tuck
+    [8, -3, 12, 48, -3, 14], // 7: jump (both toes pointing cleanly downward!)
   ];
 
   const frames = poses.map(([bx, bLift, bRot, fx, fLift, fRot], i) => {

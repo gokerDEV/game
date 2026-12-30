@@ -74,8 +74,8 @@ export const ARM_FRAME_HAND_DELTA: ReadonlyArray<{
   rotRad: number;
 }> = [
   { dx: 0, dy: 0, rotRad: 0.04 }, // 0: idle (fist front 60, 27)
-  { dx: -17, dy: -6, rotRad: -0.48 }, // 1: windup (fist front 43, 21)
-  { dx: 24, dy: -3, rotRad: 0 }, // 2: POKE! (clears knuckles cleanly, dead straight!)
+  { dx: -12, dy: -6, rotRad: -0.48 }, // 1: windup (shifted +5px clean margin -> fist front 48, 21)
+  { dx: 22, dy: -3, rotRad: 0 }, // 2: POKE! (clears knuckles cleanly, dead straight!)
   { dx: 5, dy: 1, rotRad: 0.06 }, // 3: recoil (fist front 65, 28)
   { dx: 18, dy: -10, rotRad: -0.22 }, // 4: point (fist front 78, 17)
   { dx: 3, dy: -23, rotRad: -0.95 }, // 5: wave (fist top-front 63, 4)
@@ -91,6 +91,8 @@ export interface ResolvedPuppetPose {
   /** Subtle procedural transforms (also animate 1-frame static parts gracefully!). */
   torsoBobY: number;
   torsoTiltRad: number;
+  legsLiftY: number;
+  legsTiltRad: number;
   headBobY: number;
   headTiltRad: number;
   armThrustX: number;
@@ -236,6 +238,10 @@ export function resolvePuppetPose(
       ? Math.sin(actor.idleTicks * 0.35) * 0.025
       : 0;
 
+  // Point boot toes cleanly downward when airborne & tuck hip slightly up behind torso!
+  const legsLiftY = isJumping ? -3.5 : 0;
+  const legsTiltRad = isJumping ? 0.18 : 0;
+
   return {
     headFrame,
     torsoFrame: clampFrame(torsoFrame, spec.parts.torso.frames),
@@ -243,6 +249,8 @@ export function resolvePuppetPose(
     armFrame: clampFrame(armFrame, spec.parts.arm.frames),
     torsoBobY,
     torsoTiltRad,
+    legsLiftY,
+    legsTiltRad,
     headBobY,
     headTiltRad,
     armThrustX,
@@ -360,7 +368,7 @@ export function renderPuppet(
   const hipX = torsoOriginX + sockets.hip.x;
   const hipY = torsoTopY + sockets.hip.y;
 
-  // 1. LEGS (grounded cleanly at y = 0; torso slides down OVER legs when crouching!)
+  // 1. LEGS (grounded cleanly at y = 0; toes tilt down on jump; torso slides down OVER legs on crouch!)
   options?.onDrawLayer?.("legs");
   drawPart(
     ctx,
@@ -370,8 +378,8 @@ export function renderPuppet(
     hipX,
     hipY,
     0,
-    0,
-    0,
+    pose.legsLiftY,
+    pose.legsTiltRad,
   );
 
   // Upper body group (slides down overlapping IN FRONT OF legs when crouching!)
@@ -485,23 +493,24 @@ export function renderPuppet(
     relTorsoY,
   );
 
-  // 6. ROYAL CROWN (FRONTMOST, slightly tilted counter-clockwise right above pompadour!)
+  // 6. ROYAL CROWN (FRONTMOST, slightly tilted counter-clockwise flush above pompadour!)
   if (actor.crownVisible) {
     options?.onDrawLayer?.("crown");
     const hs = parts.head.scale ?? 1;
     const crownImg = spec.crownSrc ? getImage(spec.crownSrc) : undefined;
-    const crownBaseX = relNeckX + ((crownImg ? 41 : 40) - parts.head.pivot.x) * hs;
-    const crownBaseY = relNeckY + ((crownImg ? 10 : 7) - parts.head.pivot.y) * hs;
+    const crownBaseX = relNeckX + ((crownImg ? 39.5 : 40) - parts.head.pivot.x) * hs;
+    const crownBaseY = relNeckY + ((crownImg ? 14.5 : 8.5) - parts.head.pivot.y) * hs;
     ctx.save();
     ctx.translate(relNeckX, relNeckY);
     if (pose.headTiltRad !== 0) ctx.rotate(pose.headTiltRad);
     ctx.translate(crownBaseX - relNeckX, crownBaseY - relNeckY);
 
     if (crownImg) {
-      // king-crown.png already has goker's natural slight tilt baked into the artwork!
-      const cw = 76 * hs;
-      const ch = 46 * hs;
-      ctx.drawImage(crownImg, -cw * 0.5, -ch + 4 * hs, cw, ch);
+      // Subtle counter-clockwise tilt matching goker's crowned King reference!
+      ctx.rotate(-0.045);
+      const cw = 80 * hs;
+      const ch = 50 * hs;
+      ctx.drawImage(crownImg, -cw * 0.5, -ch + 3 * hs, cw, ch);
     } else {
       ctx.rotate(-0.06);
       const traceCrown = () => {

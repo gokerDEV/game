@@ -208,8 +208,16 @@ export function renderPuppetToSvg(
     (sockets.hand.y - parts.arm.pivot.y + handDelta.dy) * armScale +
     (parts.arm.offset?.y ?? 0);
 
-  // Legs stay planted cleanly (on crouch, torso slides DOWN in front of legs!)
-  const legsSvg = renderPartSvgFragment(parts.legs, pose.legsFrame, hipX, hipY);
+  // Legs stay planted cleanly (toes tilt down on jump; torso slides DOWN in front of legs on crouch!)
+  const legsSvg = renderPartSvgFragment(
+    parts.legs,
+    pose.legsFrame,
+    hipX,
+    hipY,
+    0,
+    pose.legsLiftY,
+    pose.legsTiltRad,
+  );
 
   const propSvg = activeProp
     ? renderPartSvgFragment(
@@ -251,14 +259,14 @@ export function renderPuppetToSvg(
 
   const hs = parts.head.scale ?? 1;
   const hasCrownImg = Boolean(spec.crownSrc);
-  const crownBaseX = relNeckX + ((hasCrownImg ? 41 : 40) - parts.head.pivot.x) * hs;
-  const crownBaseY = relNeckY + ((hasCrownImg ? 10 : 7) - parts.head.pivot.y) * hs;
+  const crownBaseX = relNeckX + ((hasCrownImg ? 39.5 : 40) - parts.head.pivot.x) * hs;
+  const crownBaseY = relNeckY + ((hasCrownImg ? 14.5 : 8.5) - parts.head.pivot.y) * hs;
   const crownPoly =
     "-33,2.5 -39,-25 -20,-11 -14,-20 -6,-11 1,-34 10,-12 18,-20 23,-12 38,-26 33,0";
   const crownSvg = actor.crownVisible
     ? hasCrownImg
-      ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)})">
-          <image href="${spec.crownSrc}" x="${(-38 * hs).toFixed(2)}" y="${(-42 * hs).toFixed(2)}" width="${(76 * hs).toFixed(2)}" height="${(46 * hs).toFixed(2)}"/>
+      ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)}) rotate(-2.6)">
+          <image href="${spec.crownSrc}" x="${(-40 * hs).toFixed(2)}" y="${(-47 * hs).toFixed(2)}" width="${(80 * hs).toFixed(2)}" height="${(50 * hs).toFixed(2)}"/>
         </g>`
       : `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)}) rotate(-3.5)">
           <polygon points="${crownPoly}" fill="#fff8eb" stroke="#fff8eb" stroke-width="5.2" stroke-linejoin="miter" stroke-miterlimit="6"/>
