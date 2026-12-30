@@ -205,14 +205,14 @@ function buildLegsStrip(p: CutoutPalette): string {
   const fh = 36;
   // [backBootX, backBootY, frontBootX, frontBootY]
   const poses: Array<[number, number, number, number]> = [
-    [6, 35, 50, 35], // 0 idle (exact king.svg stance!)
-    [2, 35, 54, 32], // 1 walk
-    [14, 31, 46, 35], // 2 walk
-    [26, 35, 36, 30], // 3 walk
-    [48, 35, 8, 32], // 4 walk
-    [54, 33, 4, 35], // 5 walk
-    [36, 31, 20, 35], // 6 walk
-    [10, 26, 52, 24], // 7 jump tuck
+    [6, 33, 50, 33], // 0 idle (exact king.svg stance + room for bottom sticker stroke!)
+    [4, 33, 53, 30], // 1 walk (strictly inside [4..73] -> zero cross-cell stroke bleed!)
+    [14, 29, 46, 33], // 2 walk
+    [26, 33, 36, 28], // 3 walk
+    [48, 33, 8, 30], // 4 walk
+    [52, 31, 5, 33], // 5 walk
+    [36, 29, 20, 33], // 6 walk
+    [10, 25, 51, 23], // 7 jump tuck
   ];
 
   const frames = poses.map(([bx, by, fx, fy], i) => {
@@ -324,7 +324,7 @@ export function createGeometricPuppetSpec(
     pokeReach: 56,
     // Exact zero-gap interlocking sockets matching king.svg!
     sockets: {
-      neck: { x: 40, y: 12 },
+      neck: { x: 40, y: 13.5 },
       shoulder: { x: 70, y: 28 },
       hip: { x: 38, y: 46 },
       hand: { x: 74, y: 25 },

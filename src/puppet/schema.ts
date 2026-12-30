@@ -14,7 +14,7 @@ export const CHARACTER_V1_SCHEMA_ID =
   "https://pokking.com/schemas/character.v1.schema.json";
 
 export const CANONICAL_SOCKETS = {
-  neck: { x: 40, y: 12 },
+  neck: { x: 40, y: 13.5 },
   shoulder: { x: 70, y: 28 },
   hip: { x: 38, y: 46 },
   hand: { x: 74, y: 25 },
