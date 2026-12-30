@@ -14,21 +14,21 @@ export const CHARACTER_V1_SCHEMA_ID =
   "https://pokking.com/schemas/character.v1.schema.json";
 
 export const CANONICAL_SOCKETS = {
-  neck: { x: 40, y: 8 },
-  shoulder: { x: 52, y: 20 },
+  neck: { x: 40, y: 12 },
+  shoulder: { x: 64, y: 24 },
   hip: { x: 38, y: 46 },
-  hand: { x: 64, y: 24 },
+  hand: { x: 66, y: 25 },
 } as const;
 
 export const CANONICAL_PART_DIMS: Record<
   PartSlot,
   { frames: number; frameWidth: number; frameHeight: number; pivot: { x: number; y: number } }
 > = {
-  head: { frames: 8, frameWidth: 80, frameHeight: 76, pivot: { x: 40, y: 66 } },
+  head: { frames: 8, frameWidth: 80, frameHeight: 76, pivot: { x: 34, y: 59 } },
   torso: { frames: 8, frameWidth: 78, frameHeight: 56, pivot: { x: 39, y: 28 } },
-  legs: { frames: 8, frameWidth: 76, frameHeight: 36, pivot: { x: 38, y: 6 } },
-  arm: { frames: 8, frameWidth: 92, frameHeight: 52, pivot: { x: 14, y: 28 } },
-  prop: { frames: 1, frameWidth: 64, frameHeight: 28, pivot: { x: 10, y: 14 } },
+  legs: { frames: 8, frameWidth: 76, frameHeight: 36, pivot: { x: 32, y: 4 } },
+  arm: { frames: 8, frameWidth: 92, frameHeight: 52, pivot: { x: 10, y: 28 } },
+  prop: { frames: 1, frameWidth: 62, frameHeight: 28, pivot: { x: 2, y: 14 } },
 };
 
 const point2DSchema = {

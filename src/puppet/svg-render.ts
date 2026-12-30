@@ -16,7 +16,11 @@ import type {
 import { createPuppetRuntime } from "../world/physics";
 import { getWeaponById } from "../world/weapons";
 import { buildZipBytes, type ZipEntryInput } from "./pack-zip";
-import { PUPPET_LAYER_ORDER, resolvePuppetPose } from "./rig";
+import {
+  ARM_FRAME_HAND_DELTA,
+  PUPPET_LAYER_ORDER,
+  resolvePuppetPose,
+} from "./rig";
 import {
   AI_CHARACTER_PROMPT_IMAGE,
   AI_CHARACTER_PROMPT_JSON,
@@ -103,6 +107,7 @@ export interface RenderPuppetSvgOptions {
   emotion?: PuppetEmotion;
   facing?: 1 | -1;
   propVisible?: boolean;
+  crownVisible?: boolean;
   weaponId?: string;
   showSockets?: boolean;
   showGround?: boolean;
@@ -138,6 +143,7 @@ export function renderPuppetToSvg(
     y: footY,
     facing,
     propVisible: opts?.propVisible ?? false,
+    crownVisible: opts?.crownVisible ?? false,
     weaponId: opts?.weaponId,
   });
 
@@ -159,7 +165,6 @@ export function renderPuppetToSvg(
 
   const pose = resolvePuppetPose(actor, spec);
   const effectiveScale = (spec.scale ?? 1) * scale;
-  const isCrouching = pose.crouchOffsetY > 0;
   const { parts, sockets } = spec;
 
   const legsBottomFromHip =
@@ -190,23 +195,32 @@ export function renderPuppetToSvg(
       : undefined;
 
   const armScale = parts.arm.scale ?? 1;
+  const handDelta =
+    ARM_FRAME_HAND_DELTA[pose.armFrame] ?? ARM_FRAME_HAND_DELTA[0];
   const handX =
     relShoulderX +
     pose.armThrustX +
-    (sockets.hand.x - parts.arm.pivot.x) * armScale +
+    (sockets.hand.x - parts.arm.pivot.x + handDelta.dx) * armScale +
     (parts.arm.offset?.x ?? 0);
   const handY =
     relShoulderY +
     pose.armLiftY +
-    (sockets.hand.y - parts.arm.pivot.y) * armScale +
+    (sockets.hand.y - parts.arm.pivot.y + handDelta.dy) * armScale +
     (parts.arm.offset?.y ?? 0);
 
-  const legsSvg = isCrouching
-    ? `<g transform="scale(1.1,0.72)">${renderPartSvgFragment(parts.legs, pose.legsFrame, hipX / 1.1, hipY / 0.72)}</g>`
-    : renderPartSvgFragment(parts.legs, pose.legsFrame, hipX, hipY);
+  // Legs stay planted cleanly (on crouch, torso slides DOWN in front of legs!)
+  const legsSvg = renderPartSvgFragment(parts.legs, pose.legsFrame, hipX, hipY);
 
   const propSvg = activeProp
-    ? renderPartSvgFragment(activeProp, pose.armFrame, handX, handY)
+    ? renderPartSvgFragment(
+        activeProp,
+        0,
+        handX,
+        handY,
+        0,
+        0,
+        handDelta.rotRad,
+      )
     : "";
 
   const armSvg = renderPartSvgFragment(
@@ -235,6 +249,16 @@ export function renderPuppetToSvg(
     pose.headTiltRad,
   );
 
+  const hs = parts.head.scale ?? 1;
+  const crownBaseX =
+    relNeckX + (parts.head.frameWidth * 0.5 - parts.head.pivot.x) * hs;
+  const crownBaseY = relNeckY - (parts.head.pivot.y - 6) * hs;
+  const crownSvg = actor.crownVisible
+    ? `<g transform="translate(${crownBaseX.toFixed(2)},${crownBaseY.toFixed(2)})">
+        <polygon points="-24,2 -29,-22 -13,-10 -8,-18 -1,-9 6,-30 13,-10 20,-17 23,-9 29,-20 25,0" fill="#FBB040"/>
+      </g>`
+    : "";
+
   const socketsOverlay = opts?.showSockets
     ? `
       <circle cx="0" cy="0" r="4" fill="#ef4444" stroke="#fff8eb" stroke-width="1.5"/>
@@ -248,10 +272,11 @@ export function renderPuppetToSvg(
   const bgRect = opts?.background
     ? `<rect width="${w}" height="${h}" fill="${opts.background}"/>`
     : "";
+  const isCrouching = pose.crouchOffsetY > 0;
   const groundEl =
     opts?.showGround !== false
       ? `<line x1="20" y1="${footY}" x2="${w - 20}" y2="${footY}" stroke="#c8b89d" stroke-width="2" stroke-dasharray="4 4"/>
-         <ellipse cx="${footX}" cy="${footY + 1}" rx="${(isCrouching ? 38 : 32) * effectiveScale}" ry="${6 * effectiveScale}" fill="rgba(28,25,23,0.14)"/>`
+         <ellipse cx="${footX}" cy="${footY + 1}" rx="${(isCrouching ? 36 : 32) * effectiveScale}" ry="${5.5 * effectiveScale}" fill="rgba(28,25,23,0.14)"/>`
       : "";
   const labelEl = opts?.label
     ? `<text x="${w / 2}" y="${h - 10}" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#645c52">${opts.label}</text>`
@@ -267,6 +292,7 @@ export function renderPuppetToSvg(
         ${armSvg}
         ${torsoSvg}
         ${headSvg}
+        ${crownSvg}
         ${socketsOverlay}
       </g>
     </g>
@@ -325,11 +351,12 @@ export function buildAssemblyGuideSvg(spec: PuppetSpec): string {
     renderPuppetToSvg(spec, {
       width: 340,
       height: 332,
-      scale: 1.42,
+      scale: 1.38,
       propVisible: true,
+      crownVisible: true,
       showSockets: true,
       background: "#fff9ee",
-      label: "Z: legs -> prop -> arm -> torso -> head",
+      label: "Z: legs -> prop -> arm -> torso -> head -> crown",
     }),
   ).inner;
 

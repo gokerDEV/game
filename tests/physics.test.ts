@@ -403,6 +403,7 @@ describe("@goker/game bidirectional world & poke physics", () => {
     // Drop a weaker weapon (oak_stick, +1 DMG) right on hero -> must NOT downgrade & must keep Crown!
     world.pickups.push({
       id: "weak-drop",
+      kind: "weapon",
       weaponId: "oak_stick",
       x: world.hero.x,
       y: world.groundY - 26,
@@ -415,5 +416,78 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(world.hero.crownVisible).toBe(true);
     expect(world.hero.weaponId).toBe("obsidian_halberd");
     expect(world.score).toBe(prevScore + 100);
+  });
+
+  test("crouch dodges Boss horizontal poke, stepping back regenerates HP, and Auto-Play defeats Boss & reclaims dropped Royal Crown", () => {
+    // 1. Crouch dodges Boss horizontal poke!
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[7]);
+    ch.introBeats = [];
+    ch.outroBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [
+      {
+        id: "boss",
+        location: 245,
+        ammo: 0,
+        hp: 8,
+        isBoss: true,
+        weaponId: "sacred_scepter",
+      },
+    ];
+    const duckWorld = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+    expect(duckWorld.enemies[0].crownVisible).toBe(true);
+    const hpStart = duckWorld.hero.hp;
+    for (let i = 0; i < 35; i++) {
+      duckWorld.step({ ...IDLE_INPUT, crouch: true });
+    }
+    expect(duckWorld.hero.hp).toBe(hpStart); // Boss poke cleanly sailed over crouching hero!
+
+    // 2. Retreat-to-recover regenerates HP when safe out of combat!
+    duckWorld.enemies = [];
+    duckWorld.hero.hp = 4;
+    duckWorld.hero.ticksSinceHit = 0;
+    for (let i = 0; i < 120; i++) duckWorld.step(IDLE_INPUT);
+    expect(duckWorld.hero.hp).toBeGreaterThan(4);
+
+    // 3. Full Boss Realm VIII Auto-Play defeats Boss, drops physical Crown, picks up Crown, and clears!
+    const bossCh = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[7]);
+    bossCh.introBeats = [];
+    bossCh.outroBeats = [];
+    bossCh.journey = 900;
+    bossCh.obstacles = [];
+    bossCh.enemies = [
+      {
+        id: "citadel-warden",
+        location: 520,
+        ammo: 2,
+        hp: 8,
+        isBoss: true,
+        weaponId: "sacred_scepter",
+      },
+    ];
+    const autoBossWorld = new GameWorld({
+      chapter: bossCh,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      initialWeaponId: "obsidian_halberd",
+      autoPlay: true,
+    });
+    for (let i = 0; i < 1200 && autoBossWorld.phase !== "chapter_complete"; i++) {
+      autoBossWorld.step(IDLE_INPUT);
+    }
+    expect(autoBossWorld.phase).toBe("chapter_complete");
+    expect(autoBossWorld.hero.crownVisible).toBe(true);
   });
 });

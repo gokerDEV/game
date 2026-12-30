@@ -341,3 +341,48 @@ export function renderWeaponPickup(
   ctx.fillText(`${name} +${bonusDamage}`, 0, -22);
   ctx.restore();
 }
+
+/**
+ * Renders the gleaming 5-point Royal Crown pickup dropped by the Citadel Boss!
+ */
+export function renderCrownPickup(
+  ctx: CanvasRenderingContext2D,
+  screenX: number,
+  y: number,
+  bobTick: number,
+): void {
+  const bobY = Math.sin(bobTick * 0.14) * 6;
+  ctx.save();
+  ctx.translate(screenX, y + bobY);
+
+  // Golden radiant beacon
+  ctx.fillStyle = "rgba(251, 176, 64, 0.28)";
+  ctx.beginPath();
+  ctx.arc(0, -4, 34 + Math.sin(bobTick * 0.18) * 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Exact 5-point asymmetrical gold Crown silhouette
+  ctx.fillStyle = "#FBB040";
+  ctx.beginPath();
+  ctx.moveTo(-24, 10);
+  ctx.lineTo(-29, -14);
+  ctx.lineTo(-13, -2);
+  ctx.lineTo(-8, -10);
+  ctx.lineTo(-1, -1);
+  ctx.lineTo(6, -22);
+  ctx.lineTo(13, -2);
+  ctx.lineTo(20, -9);
+  ctx.lineTo(23, -1);
+  ctx.lineTo(29, -12);
+  ctx.lineTo(25, 8);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.font = '700 10px "Paper Mono", ui-monospace, monospace';
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#18181b";
+  ctx.fillRect(-46, -42, 92, 16);
+  ctx.fillStyle = "#FBB040";
+  ctx.fillText("ROYAL CROWN", 0, -30);
+  ctx.restore();
+}

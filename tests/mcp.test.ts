@@ -81,7 +81,14 @@ cast:
       (tplRes.result as { content: Array<{ text: string }> }).content[0].text,
     );
     expect(tpl.manifest.id).toBe("chef_bot");
-    expect(tpl.layerOrder).toEqual(["legs", "prop", "arm", "torso", "head"]);
+    expect(tpl.layerOrder).toEqual([
+      "legs",
+      "prop",
+      "arm",
+      "torso",
+      "head",
+      "crown",
+    ]);
 
     const schemaRes = await handleMcpRequest({
       jsonrpc: "2.0",

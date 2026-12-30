@@ -35,7 +35,12 @@ import type {
   WorldEvent,
 } from "../types";
 import { REALMS } from "./realms";
-import { renderObstacle, renderStage, renderWeaponPickup } from "./stage";
+import {
+  renderCrownPickup,
+  renderObstacle,
+  renderStage,
+  renderWeaponPickup,
+} from "./stage";
 import { getWeaponById } from "./weapons";
 
 export const FIXED_FPS = 30;
@@ -77,10 +82,13 @@ export function createPuppetRuntime(params: {
     emotion: "neutral",
     emote: "none",
     pokeTicks: 0,
-    pokeDuration: 12,
+    pokeDuration:
+      params.role === "boss" ? 24 : params.role === "enemy" ? 18 : 12,
     pokeCooldown: 0,
     stunTicks: 0,
     hurtTicks: 0,
+    ticksSinceHit: 999,
+    recovering: false,
     emotionTicks: 0,
     emoteTicks: 0,
     crouchTicks: 0,
@@ -241,6 +249,8 @@ export class GameWorld {
         dir === 1 ? e.location : Math.max(160, opts.chapter.journey - e.location);
       const isBoss = Boolean(e.isBoss);
       const specId = e.specId ?? (isBoss ? opts.bossSpecId : opts.enemySpecId);
+      // In Campaign v1 Realm VIII, the Boss literally wears the stolen Royal Crown!
+      const bossHoldsCrown = isBoss && opts.chapter.direction === 1;
       return createPuppetRuntime({
         id: e.id ?? `enemy-${idx}`,
         specId,
@@ -251,6 +261,7 @@ export class GameWorld {
         hp: e.hp ?? (isBoss ? 10 : 3),
         scale: e.scale ?? 1,
         ammo: e.ammo,
+        crownVisible: bossHoldsCrown,
         projectileKind:
           e.projectileKind ??
           defaultProjOrder[(opts.chapter.index + idx) % defaultProjOrder.length],
@@ -597,8 +608,8 @@ export class GameWorld {
 
   /**
    * Built-in Auto-Actor controller for Cartoon / Watch Mode!
-   * Walks forward, leaps over approaching eggs, ducks/jumps projectiles, pokes standing
-   * enemies, stomps crouching enemies, and clears chapters.
+   * Walks forward, leaps eggs, DUCKS under incoming projectiles & telegraphed enemy/boss pokes,
+   * retreats briefly to recover HP if low, stomps crouching enemies, picks up the Crown, and wins!
    */
   private computeAutoActorInput(): InputState {
     const dir = this.chapter.direction;
@@ -609,6 +620,15 @@ export class GameWorld {
       poke: false,
       crouch: false,
     };
+
+    // If a physical Crown pickup is on the ground, walk straight to it!
+    const crownPickup = this.pickups.find((p) => p.kind === "crown");
+    if (crownPickup) {
+      const dx = crownPickup.x - this.hero.x;
+      input.left = dx < -10;
+      input.right = dx > 10;
+      return input;
+    }
 
     for (const obs of this.obstacles) {
       if (obs.dying) continue;
@@ -621,8 +641,8 @@ export class GameWorld {
 
     for (const proj of this.projectiles) {
       const ahead = (proj.x - this.hero.x) * dir;
-      if (ahead > 20 && ahead < 105 && this.hero.grounded) {
-        if (proj.y < this.hero.y - 72) {
+      if (ahead > 12 && ahead < 115 && this.hero.grounded) {
+        if (proj.y < this.hero.y - 68) {
           input.crouch = true;
           input.left = false;
           input.right = false;
@@ -635,17 +655,34 @@ export class GameWorld {
 
     const heroSpec = this.getSpec(this.hero.specId);
     const weapon = getWeaponById(this.hero.weaponId);
-    const reach = (heroSpec.pokeReach ?? 56) + (weapon?.bonusReach ?? 0) + 42;
+    const reach = (heroSpec.pokeReach ?? 56) + (weapon?.bonusReach ?? 0) + 38;
     for (const enemy of this.enemies) {
       if (enemy.dying) continue;
       const ahead = (enemy.x - this.hero.x) * dir;
+      const absDist = Math.abs(enemy.x - this.hero.x);
+
+      // Retreat safely to recover HP if critically hurt!
+      if (this.hero.hp <= 3 && absDist < 190) {
+        input.left = dir === 1;
+        input.right = dir === -1;
+        return input;
+      }
+
+      // Duck cleanly underneath telegraphed enemy/boss pokes!
+      if (enemy.pokeTicks > 0 && absDist < 145 && this.hero.grounded) {
+        input.crouch = true;
+        input.left = false;
+        input.right = false;
+        input.poke = false;
+        break;
+      }
+
       if (ahead > 10 && ahead < reach) {
         if (enemy.crouchTicks > 0 && this.hero.grounded) {
-          // Stomp crouching enemies!
           input.jump = true;
         } else {
           input.poke = true;
-          if (ahead < 72) {
+          if (ahead < 82) {
             input.left = false;
             input.right = false;
           }
@@ -667,7 +704,10 @@ export class GameWorld {
       return false;
     }
     actor.pokeTicks = actor.pokeDuration;
-    actor.pokeCooldown = actor.pokeDuration + (actor.role === "hero" ? 3 : 20);
+    // Fair telegraphed recovery windows so players can duck & counter-poke Bosses!
+    actor.pokeCooldown =
+      actor.pokeDuration +
+      (actor.role === "hero" ? 3 : actor.role === "boss" ? 42 : 30);
     actor.pokeHitLanded = false;
     actor.activity = "poke";
     this.emit({ type: "poke", actorId: actor.id });
@@ -689,12 +729,26 @@ export class GameWorld {
     );
     this.emit({ type: "enemy_down", actorId: enemy.id });
 
+    // Boss wearing the stolen Royal Crown drops the physical Crown onto the stage!
+    if (enemy.crownVisible) {
+      enemy.crownVisible = false;
+      this.pickups.push({
+        id: `pickup-crown-${++this.pickupSeq}`,
+        kind: "crown",
+        x: enemy.x,
+        y: this.groundY - 46,
+        vy: -10.5,
+        bobTick: 0,
+      });
+    }
+
     // Drop enemy's equipped realm poke tool for hero to pick up!
     if (enemy.weaponId) {
       this.pickups.push({
         id: `pickup-${++this.pickupSeq}`,
+        kind: "weapon",
         weaponId: enemy.weaponId,
-        x: enemy.x,
+        x: enemy.x + (enemy.role === "boss" ? -42 : 0),
         y: this.groundY - 26,
         vy: -7.5,
         bobTick: 0,
@@ -707,6 +761,8 @@ export class GameWorld {
     const hero = this.hero;
     hero.stunTicks = stunTicks;
     hero.hurtTicks = 16;
+    hero.ticksSinceHit = 0;
+    hero.recovering = false;
     hero.hp = Math.max(0, hero.hp - 1);
     hero.emotion = stunTicks >= 30 ? "dizzy" : "surprised";
     hero.emotionTicks = stunTicks;
@@ -744,6 +800,29 @@ export class GameWorld {
       hero.emotionTicks = 90;
       this.emit({ type: "chapter_fail" });
       return;
+    }
+
+    // 0b. Retreat-to-Recover HP regeneration!
+    // Stepping back safely out of combat (>= 145px from enemies for 2.2s) restores HP over time.
+    hero.ticksSinceHit++;
+    const closestEnemyDist = this.enemies.reduce(
+      (min, e) => (e.dying ? min : Math.min(min, Math.abs(e.x - hero.x))),
+      Infinity,
+    );
+    if (
+      hero.hp < hero.maxHp &&
+      hero.ticksSinceHit >= 66 &&
+      closestEnemyDist >= 145 &&
+      hero.stunTicks === 0
+    ) {
+      hero.recovering = true;
+      if ((hero.ticksSinceHit - 66) % 36 === 0) {
+        hero.hp = Math.min(hero.maxHp, hero.hp + 1);
+        this.spawnPop(hero.x, hero.y - 130, "+1 HP", "#34d399");
+        this.emit({ type: "heal", actorId: hero.id });
+      }
+    } else {
+      hero.recovering = false;
     }
 
     // 1. Hero crouch (`ArrowDown` / `S`) vs horizontal movement
@@ -819,11 +898,11 @@ export class GameWorld {
     // 4. Vertical physics
     this.applyVerticalPhysics(hero);
 
-    // Effective collider height shrinks cleanly while crouching so projectiles fly overhead!
+    // Effective collider height shrinks cleanly while crouching so projectiles AND enemy pokes pass overhead!
     const hHalfW = (heroSpec.collider.width * hero.scale) / 2;
     const fullHeroHeight = heroSpec.collider.height * hero.scale;
     const hHeight =
-      hero.activity === "crouch" ? fullHeroHeight * 0.56 : fullHeroHeight;
+      hero.activity === "crouch" ? fullHeroHeight * 0.5 : fullHeroHeight;
 
     // 5. Active Hero POKE hitbox resolution (with weapon damage + reach + enemy crouch dodge!)
     const heroPose = resolvePuppetPose(hero, heroSpec);
@@ -961,10 +1040,19 @@ export class GameWorld {
           pk.vy = 0;
         }
       }
-      if (Math.abs(hero.x - pk.x) < hHalfW + 26 && Math.abs(hero.y - this.groundY) < 70) {
+      if (Math.abs(hero.x - pk.x) < hHalfW + 30 && Math.abs(hero.y - this.groundY) < 75) {
+        this.pickups.splice(i, 1);
+
+        if (pk.kind === "crown") {
+          hero.crownVisible = true;
+          this.score += 500;
+          this.spawnPop(hero.x, hero.y - 150, "CROWN RECLAIMED!", "#FBB040");
+          this.emit({ type: "crown_pickup", actorId: hero.id });
+          continue;
+        }
+
         const nextW = getWeaponById(pk.weaponId);
         const curW = getWeaponById(hero.weaponId);
-        this.pickups.splice(i, 1);
 
         // Never downgrade a stronger equipped tool! Weaker drops grant +100 bonus score.
         const isUpgrade =
@@ -1030,19 +1118,21 @@ export class GameWorld {
         enemy.activity = "idle";
       }
 
-      // Enemy active POKE when catching hero (from front OR behind!)
+      // Enemy active POKE when catching hero (fair capped reach — NO unbeatable boss poke wall!)
       const enemyPokeReach =
-        ((eSpec.pokeReach ?? 52) + (eWeapon?.bonusReach ?? 0)) * enemy.scale;
+        enemy.role === "boss"
+          ? 58
+          : Math.min(54, (eSpec.pokeReach ?? 46) + Math.min(8, eWeapon?.bonusReach ?? 0));
       if (
         enemy.crouchTicks === 0 &&
         enemy.hurtTicks === 0 &&
-        absDist <= eHalfW + hHalfW + enemyPokeReach * 0.65 &&
+        absDist <= eHalfW + hHalfW + enemyPokeReach * 0.72 &&
         Math.abs(hero.y - enemy.y) < 75
       ) {
         this.triggerPoke(enemy);
       }
 
-      // Resolve enemy active POKE hitbox against hero!
+      // Resolve enemy active POKE hitbox against hero (horizontal chest-height strike — DUCKABLE!)
       const enemyPose = resolvePuppetPose(enemy, eSpec);
       if (enemyPose.pokeActive && !enemy.pokeHitLanded && hero.stunTicks === 0) {
         const ePokeMinX =
@@ -1054,14 +1144,22 @@ export class GameWorld {
             ? enemy.x + eHalfW + enemyPokeReach
             : enemy.x - eHalfW + 14;
         const hitX = hero.x + hHalfW >= ePokeMinX && hero.x - hHalfW <= ePokeMaxX;
-        const hitY = hero.y >= enemy.y - eFullH && hero.y - hHeight <= enemy.y;
+        // Strike band sits at chest/shoulder height (enemy.y - 68 .. enemy.y - 105)
+        // Standing hero top is hero.y - 122 -> hit! Crouching hero top is hero.y - 61 -> CLEANLY DUCKS UNDER!
+        const pokeBottomY = enemy.y - Math.max(66, eFullH * 0.54);
+        const pokeTopY = enemy.y - eFullH * 0.88;
+        const heroTopY = hero.y - hHeight;
+        const hitY = hero.y >= pokeTopY && heroTopY <= pokeBottomY;
         if (hitX && hitY) {
           enemy.pokeHitLanded = true;
           hero.vy = -7.5;
           hero.grounded = false;
           hero.x += enemy.facing * 42;
-          this.applyHeroHurt("POKED!", 28);
+          this.applyHeroHurt("POKED!", 26);
           if (this.phase === "failed") return;
+        } else if (hitX && hero.activity === "crouch") {
+          enemy.pokeHitLanded = true;
+          this.spawnPop(hero.x, hero.y - 82, "DUCKED!", "#38bdf8");
         }
       }
 
@@ -1173,11 +1271,12 @@ export class GameWorld {
     }
     this.projectiles = this.projectiles.filter((p) => p.remainingRange > 0);
 
-    // 10. Check chapter finish (reached goal flag AND boss defeated if boss exists)
+    // 10. Check chapter finish (reached goal flag, boss defeated, AND dropped Royal Crown collected!)
     const aliveBoss = this.enemies.some((e) => e.role === "boss" && !e.dying);
+    const uncollectedCrown = this.pickups.some((p) => p.kind === "crown");
     const reachedGoal = this.getProgress() >= this.chapter.journey - 48;
 
-    if (reachedGoal && !aliveBoss) {
+    if (reachedGoal && !aliveBoss && !uncollectedCrown) {
       this.unbrokenCarryover = this.obstacles.filter((o) => !o.dying).length;
       const timeBonus = Math.round(this.remainingTimeSec * 40);
       const attemptBonus = Math.max(0, this.attemptsLeft) * ATTEMPT_CLEAR_BONUS;
@@ -1282,8 +1381,12 @@ export class GameWorld {
       );
     }
 
-    // 3. Dropped realm weapon pickups
+    // 3. Dropped realm weapon pickups & Royal Crown trophy
     for (const pk of this.pickups) {
+      if (pk.kind === "crown") {
+        renderCrownPickup(ctx, pk.x - this.camera.x, pk.y, pk.bobTick);
+        continue;
+      }
       const wSpec = getWeaponById(pk.weaponId);
       if (!wSpec) continue;
       renderWeaponPickup(
@@ -1368,13 +1471,37 @@ export class GameWorld {
       ctx.restore();
     }
 
-    // 7. Hero Puppet
+    // 7. Hero Puppet + live overhead HP bar whenever damaged or recovering
+    const heroScreenX = this.hero.x - this.camera.x;
+    const heroSpec = this.getSpec(this.hero.specId);
     renderPuppet(
       ctx,
-      { ...this.hero, x: this.hero.x - this.camera.x },
-      this.getSpec(this.hero.specId),
+      { ...this.hero, x: heroScreenX },
+      heroSpec,
       getImage,
     );
+    if (this.hero.hp < this.hero.maxHp && this.phase === "playing") {
+      const bw = 54;
+      const crownExtra = this.hero.crownVisible ? 26 : 0;
+      const barY =
+        this.hero.y -
+        heroSpec.collider.height * this.hero.scale -
+        crownExtra -
+        14;
+      ctx.fillStyle = "rgba(20, 18, 16, 0.85)";
+      ctx.fillRect(heroScreenX - bw / 2, barY, bw, 7);
+      ctx.fillStyle = this.hero.recovering
+        ? "#34d399"
+        : this.hero.hp <= 3
+          ? "#ea433e"
+          : "#fbbf24";
+      ctx.fillRect(
+        heroScreenX - bw / 2 + 1,
+        barY + 1,
+        ((bw - 2) * this.hero.hp) / Math.max(1, this.hero.maxHp),
+        5,
+      );
+    }
 
     // 8. Comic floating pops ("POKE!", "CRACK!", "BOING!", "DUCKED!", "+1 LIFE!")
     for (const pop of this.pops) {

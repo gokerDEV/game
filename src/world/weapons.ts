@@ -1,18 +1,25 @@
 /**
- * 8 Realm Poke Tools / Weapons — progressive tools wielded by realm enemies
- * and dropped upon defeat so the hero upgrades along the road to the Sacred Scepter.
+ * 8 Realm Handle-Free Bauhaus Poke Tools + Iconic 5-Point Royal Crown SVG.
+ *
+ * Every weapon mounts cleanly right at the knuckles/front of the closed fist
+ * (`pivot: { x: 2, y: 14 }`) with NO handle required inside the palm — matching
+ * goker's exact geometric sword construction!
  */
 
 import { svgToDataUrl } from "../puppet/svg-builder";
 import type { WeaponSpec } from "../types";
 
-const OUTLINE = "#fff8eb";
-
-function buildWeaponSvg(body: string, w = 68, h = 28): string {
+function buildWeaponSvg(body: string, w = 64, h = 28): string {
   return svgToDataUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`,
   );
 }
+
+/**
+ * Exact 5-point asymmetrical geometric gold Crown matching goker's artwork.
+ */
+export const ROYAL_CROWN_RAW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="38" viewBox="0 0 60 38"><polygon points="6,36 1,10 17,24 22,14 29,24 36,2 43,23 50,15 53,24 59,13 55,34" fill="#FBB040"/></svg>`;
+export const ROYAL_CROWN_SVG = svgToDataUrl(ROYAL_CROWN_RAW_SVG);
 
 export const REALM_WEAPONS: Record<string, WeaponSpec> = {
   oak_stick: {
@@ -20,16 +27,16 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Oak Stick",
     realmId: "skyfall-meadow",
     bonusDamage: 1,
-    bonusReach: 8,
+    bonusReach: 6,
     color: "#92400e",
-    accent: "#d97706",
-    frameWidth: 64,
+    accent: "#65a30d",
+    frameWidth: 56,
     frameHeight: 24,
-    pivot: { x: 10, y: 12 },
+    pivot: { x: 2, y: 12 },
     src: buildWeaponSvg(
-      `<polygon points="4,9 56,8 60,12 56,16 4,15" fill="#92400e" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="miter"/>
-       <polygon points="36,9 44,4 46,9" fill="#65a30d" stroke="${OUTLINE}" stroke-width="2"/>`,
-      64,
+      `<polygon points="2,9 50,8 54,12 50,16 2,15" fill="#92400e"/>
+       <polygon points="30,8 39,2 42,8" fill="#65a30d"/>`,
+      56,
       24,
     ),
   },
@@ -38,16 +45,16 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Copper Pipe",
     realmId: "copper-canyon",
     bonusDamage: 1,
-    bonusReach: 12,
+    bonusReach: 10,
     color: "#c26d47",
-    accent: "#f59e0b",
-    frameWidth: 66,
+    accent: "#ea580c",
+    frameWidth: 58,
     frameHeight: 24,
-    pivot: { x: 10, y: 12 },
+    pivot: { x: 2, y: 12 },
     src: buildWeaponSvg(
-      `<rect x="4" y="8" width="52" height="8" fill="#c26d47" stroke="${OUTLINE}" stroke-width="3"/>
-       <rect x="48" y="5" width="12" height="14" fill="#ea580c" stroke="${OUTLINE}" stroke-width="2.5"/>`,
-      66,
+      `<rect x="2" y="8" width="46" height="8" fill="#c26d47"/>
+       <rect x="44" y="5" width="10" height="14" fill="#ea580c"/>`,
+      58,
       24,
     ),
   },
@@ -56,17 +63,17 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Pine Branch",
     realmId: "foggy-pinewoods",
     bonusDamage: 1,
-    bonusReach: 14,
-    color: "#3f6212",
-    accent: "#22c55e",
-    frameWidth: 66,
+    bonusReach: 12,
+    color: "#713f12",
+    accent: "#16a34a",
+    frameWidth: 60,
     frameHeight: 26,
-    pivot: { x: 10, y: 13 },
+    pivot: { x: 2, y: 13 },
     src: buildWeaponSvg(
-      `<polygon points="4,11 54,9 62,13 54,17 4,16" fill="#713f12" stroke="${OUTLINE}" stroke-width="3"/>
-       <polygon points="42,9 52,2 56,10" fill="#16a34a" stroke="${OUTLINE}" stroke-width="2.5"/>
-       <polygon points="46,16 56,24 60,15" fill="#15803d" stroke="${OUTLINE}" stroke-width="2.5"/>`,
-      66,
+      `<polygon points="2,10 50,9 58,13 50,17 2,16" fill="#713f12"/>
+       <polygon points="36,9 46,2 50,9" fill="#16a34a"/>
+       <polygon points="40,17 50,24 54,16" fill="#15803d"/>`,
+      60,
       26,
     ),
   },
@@ -75,17 +82,17 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Stone Mace",
     realmId: "amber-ruins",
     bonusDamage: 2,
-    bonusReach: 12,
+    bonusReach: 10,
     color: "#78716c",
     accent: "#f59e0b",
-    frameWidth: 66,
+    frameWidth: 58,
     frameHeight: 28,
-    pivot: { x: 10, y: 14 },
+    pivot: { x: 2, y: 14 },
     src: buildWeaponSvg(
-      `<rect x="4" y="11" width="40" height="6" fill="#78350f" stroke="${OUTLINE}" stroke-width="3"/>
-       <polygon points="40,6 54,4 62,14 54,24 40,22" fill="#78716c" stroke="${OUTLINE}" stroke-width="3"/>
-       <rect x="47" y="11" width="6" height="6" fill="#f59e0b"/>`,
-      66,
+      `<rect x="2" y="11" width="32" height="6" fill="#78350f"/>
+       <polygon points="32,6 47,3 56,14 47,25 32,22" fill="#78716c"/>
+       <rect x="40" y="11" width="6" height="6" fill="#f59e0b"/>`,
+      58,
       28,
     ),
   },
@@ -94,16 +101,16 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Iron Crowbar",
     realmId: "iron-bridge",
     bonusDamage: 2,
-    bonusReach: 16,
+    bonusReach: 14,
     color: "#475569",
-    accent: "#38bdf8",
-    frameWidth: 68,
+    accent: "#be1e2d",
+    frameWidth: 62,
     frameHeight: 28,
-    pivot: { x: 10, y: 14 },
+    pivot: { x: 2, y: 14 },
     src: buildWeaponSvg(
-      `<polygon points="4,12 52,12 62,4 65,9 56,18 4,18" fill="#475569" stroke="${OUTLINE}" stroke-width="3" stroke-linejoin="miter"/>
-       <rect x="14" y="12" width="16" height="6" fill="#dc2626"/>`,
-      68,
+      `<polygon points="2,11 46,11 56,3 60,8 50,17 2,17" fill="#475569"/>
+       <rect x="8" y="11" width="14" height="6" fill="#be1e2d"/>`,
+      62,
       28,
     ),
   },
@@ -112,16 +119,17 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Crimson Pike",
     realmId: "crimson-wastes",
     bonusDamage: 2,
-    bonusReach: 20,
-    color: "#b91c1c",
-    accent: "#fbbf24",
-    frameWidth: 72,
+    bonusReach: 16,
+    color: "#be1e2d",
+    accent: "#fbb040",
+    frameWidth: 64,
     frameHeight: 26,
-    pivot: { x: 10, y: 13 },
+    pivot: { x: 2, y: 13 },
     src: buildWeaponSvg(
-      `<rect x="4" y="10" width="46" height="6" fill="#451a1a" stroke="${OUTLINE}" stroke-width="3"/>
-       <polygon points="48,5 68,13 48,21" fill="#dc2626" stroke="${OUTLINE}" stroke-width="3"/>`,
-      72,
+      `<rect x="2" y="10" width="38" height="6" fill="#451a1a"/>
+       <rect x="38" y="6" width="4" height="14" fill="#fbb040"/>
+       <polygon points="43,6 62,13 43,20" fill="#be1e2d"/>`,
+      64,
       26,
     ),
   },
@@ -130,34 +138,36 @@ export const REALM_WEAPONS: Record<string, WeaponSpec> = {
     name: "Obsidian Halberd",
     realmId: "obsidian-gate",
     bonusDamage: 3,
-    bonusReach: 20,
+    bonusReach: 16,
     color: "#312e81",
     accent: "#a78bfa",
-    frameWidth: 72,
-    frameHeight: 30,
-    pivot: { x: 10, y: 15 },
+    frameWidth: 64,
+    frameHeight: 28,
+    pivot: { x: 2, y: 14 },
     src: buildWeaponSvg(
-      `<rect x="4" y="12" width="48" height="6" fill="#1e1b4b" stroke="${OUTLINE}" stroke-width="3"/>
-       <polygon points="44,4 68,15 44,26 50,15" fill="#4f46e5" stroke="${OUTLINE}" stroke-width="3"/>`,
-      72,
-      30,
+      `<rect x="2" y="11" width="38" height="6" fill="#1e1b4b"/>
+       <polygon points="38,3 62,14 38,25 44,14" fill="#4f46e5"/>`,
+      64,
+      28,
     ),
   },
   sacred_scepter: {
     id: "sacred_scepter",
-    name: "Sacred Scepter",
+    name: "Royal Sword",
     realmId: "the-citadel",
     bonusDamage: 3,
-    bonusReach: 24,
-    color: "#fbbf24",
-    accent: "#38bdf8",
-    frameWidth: 72,
+    bonusReach: 18,
+    color: "#5E7075",
+    accent: "#FBB040",
+    frameWidth: 62,
     frameHeight: 28,
-    pivot: { x: 10, y: 14 },
+    pivot: { x: 2, y: 14 },
+    // Exact handle-free geometric Bauhaus sword from goker's king.svg!
     src: buildWeaponSvg(
-      `<rect x="4" y="11" width="46" height="6" fill="#fbbf24" stroke="${OUTLINE}" stroke-width="3"/>
-       <polygon points="48,14 58,4 68,14 58,24" fill="#38bdf8" stroke="${OUTLINE}" stroke-width="3"/>`,
-      72,
+      `<rect x="2" y="4" width="5" height="20" fill="#5E7075"/>
+       <polygon points="9,10 51,10 60,13 9,13" fill="#5E7075"/>
+       <polygon points="9,15 60,15 51,18 9,18" fill="#5E7075"/>`,
+      62,
       28,
     ),
   },

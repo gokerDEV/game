@@ -1,10 +1,10 @@
 /**
- * Geometric Paper-Cutout 8-Frame SVG Strip Builder & Built-in Presets.
+ * Seamless Geometric Bauhaus Cutout 8-Frame SVG Strip Builder & Built-in Presets.
  *
- * Matches Pokking's signature Bauhaus geometric polygon aesthetic with cream
- * sticker outlines. Produces crisp, zero-external-dependency data URI strips
- * and provides ready-to-copy AI prompts so anyone can generate a playable
- * character from ChatGPT, Gemini, or Claude in seconds.
+ * Built directly from goker's original King artwork (`king.svg` + 8-frame head/arm/crown):
+ * - Razor-sharp flat polygons with crisp negative-space separation (NO muddy overlapping borders!)
+ * - Exact 0.00px interlocking joints (V-chin into torso collar, flat jacket over pants,
+ *   far poking arm cleanly behind torso, closed 4-finger fist for handle-free weapons!)
  */
 
 import type { PartSlot, PuppetSpec } from "../types";
@@ -19,10 +19,10 @@ interface CutoutPalette {
   hair: string;
   hairAccent?: string;
   jacket: string;
-  jacketShadow: string;
+  jacketShadow: string; // sleeves (e.g. #00AEEF cyan on King!)
   pants: string;
   boot: string;
-  glove: string;
+  glove: string; // fist / hand color (skin #F6BF9A on King!)
   propMain: string;
   propAccent: string;
   outline: string;
@@ -33,6 +33,8 @@ interface CutoutPalette {
 /**
  * Generates an 8-frame horizontal head strip (8 x 80x76 = 640x76):
  * 0: neutral, 1: blink, 2: talkHalf, 3: talkWide, 4: grin, 5: surprised, 6: angry, 7: dizzy
+ *
+ * Exact coordinates derived from goker's king.svg & 8-frame head strip!
  */
 function buildHeadStrip(p: CutoutPalette): string {
   const fw = 80;
@@ -43,76 +45,86 @@ function buildHeadStrip(p: CutoutPalette): string {
     const x0 = i * fw;
     let faceFeatures = "";
 
-    // Eye & brow per frame
+    // Iconic minimal Pokking eye & brow per frame (matching goker's 8-frame head!)
     if (i === 1) {
-      // Blink
-      faceFeatures += `<line x1="48" y1="33" x2="62" y2="33" stroke="${p.eye}" stroke-width="3" stroke-linecap="round"/>`;
-    } else if (i === 5) {
-      // Surprised
-      faceFeatures += `<circle cx="55" cy="31" r="5" fill="#fff" stroke="${p.eye}" stroke-width="2.5"/><circle cx="56" cy="31" r="2" fill="${p.eye}"/>`;
-      faceFeatures += `<line x1="47" y1="22" x2="61" y2="20" stroke="${p.eye}" stroke-width="2.5"/>`;
+      // 1: blink (flat horizontal line)
+      faceFeatures += `<line x1="53" y1="31" x2="66" y2="31" stroke="${p.eye}" stroke-width="2.2" stroke-linecap="round"/>`;
     } else if (i === 6) {
-      // Angry
-      faceFeatures += `<polygon points="48,26 64,31 48,33" fill="${p.eye}"/>`;
+      // 6: angry (sharp angled brow)
+      faceFeatures += `<line x1="53" y1="30" x2="66" y2="32" stroke="${p.eye}" stroke-width="2.4" stroke-linecap="round"/>`;
     } else if (i === 7) {
-      // Dizzy X eye
-      faceFeatures += `<path d="M49 27 L60 36 M60 27 L49 36" stroke="${p.eye}" stroke-width="2.8" stroke-linecap="round"/>`;
+      // 7: dizzy (crisp X eye)
+      faceFeatures += `<path d="M55 27 L64 34 M64 27 L55 34" stroke="${p.eye}" stroke-width="2.2" stroke-linecap="round"/>`;
     } else {
-      // Neutral / talk / grin (iconic angular Pokking brow!)
-      faceFeatures += `<line x1="47" y1="32" x2="62" y2="29" stroke="${p.eye}" stroke-width="3.2" stroke-linecap="square"/>`;
-      faceFeatures += `<circle cx="56" cy="35" r="2.2" fill="${p.eye}"/>`;
+      // 0,2,3,4,5: iconic slight upward slant line (goker's exact king.svg brow!)
+      faceFeatures += `<line x1="55" y1="32" x2="66" y2="29.5" stroke="${p.eye}" stroke-width="2.2" stroke-linecap="round"/>`;
     }
 
-    // Mouth per frame
+    // Mouth per frame (exact match to goker's 8-frame head strip!)
     if (i === 2) {
-      faceFeatures += `<polygon points="50,49 66,48 64,55 52,55" fill="${p.eye}"/>`;
+      // talk1 (small dark half-open polygon)
+      faceFeatures += `<polygon points="56,50 67,49 66,54 57,54" fill="${p.eye}"/>`;
     } else if (i === 3) {
-      faceFeatures += `<polygon points="49,47 67,46 65,59 51,58" fill="${p.eye}"/><polygon points="53,54 62,54 61,58 54,58" fill="#ef4444"/>`;
+      // talk2 (open mouth with red tongue dot)
+      faceFeatures += `<polygon points="55,49 68,47 66,57 56,56" fill="${p.eye}"/><polygon points="59,53 64,53 63,56 59,56" fill="#ef4444"/>`;
     } else if (i === 4) {
-      faceFeatures += `<polygon points="49,48 67,45 64,53 51,52" fill="#fff" stroke="${p.eye}" stroke-width="2"/>`;
+      // grin (crisp white-cream toothy grin with dark outline)
+      faceFeatures += `<polygon points="54,50 68,48 66,55 56,54" fill="#fff8eb" stroke="${p.eye}" stroke-width="2.2" stroke-linejoin="round"/>`;
     } else if (i === 5) {
-      faceFeatures += `<ellipse cx="58" cy="53" rx="4.5" ry="6" fill="${p.eye}"/>`;
+      // shock (small O mouth)
+      faceFeatures += `<ellipse cx="63" cy="52" rx="3.8" ry="4.8" fill="#fff8eb" stroke="${p.eye}" stroke-width="2.4"/>`;
     } else if (i === 6) {
-      faceFeatures += `<polyline points="48,54 55,49 62,53 67,50" fill="none" stroke="${p.eye}" stroke-width="2.8"/>`;
+      // angry (sharp zigzag grumble)
+      faceFeatures += `<polyline points="54,54 59,51 64,54 68,51" fill="none" stroke="${p.eye}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
     } else if (i === 7) {
-      faceFeatures += `<path d="M49 53 Q54 48 58 53 T66 52" fill="none" stroke="${p.eye}" stroke-width="2.6"/>`;
+      // dizzy (flat slanted grimace)
+      faceFeatures += `<line x1="55" y1="56" x2="67" y2="52" stroke="${p.eye}" stroke-width="2.2" stroke-linecap="round"/>`;
     }
 
     let headShape = "";
     if (p.style === "pigeon") {
+      // Bauhaus geometric Cyber Pigeon on identical V-chin socket!
       headShape = `
-        <polygon points="18,52 24,20 56,16 68,36 62,64 26,64" fill="${p.skin}" stroke="${p.outline}" stroke-width="4" stroke-linejoin="miter"/>
-        <polygon points="24,20 54,14 62,24 22,28" fill="${p.hair}" stroke="${p.outline}" stroke-width="3"/>
-        <polygon points="62,34 78,40 62,47" fill="${p.hairAccent ?? "#f59e0b"}" stroke="${p.outline}" stroke-width="3"/>
-        <rect x="44" y="25" width="22" height="9" fill="#06b6d4" stroke="${p.eye}" stroke-width="2"/>
+        <polygon points="16,49 26,22 65,22 69,34 69,56 58,66 16,49" fill="${p.skin}"/>
+        <polygon points="16,20 26,9 68,9 62,19 16,19" fill="${p.hair}"/>
+        <polygon points="69,33 79,38 69,43" fill="${p.hairAccent ?? "#f59e0b"}"/>
+        <polygon points="48,25 69,25 69,33 48,33" fill="#06b6d4"/>
       `;
     } else if (p.style === "raider") {
+      // Sleek Shadow Raider helmeted head on identical V-chin socket!
       headShape = `
-        <polygon points="14,50 24,14 64,14 70,38 64,66 26,64" fill="${p.skin}" stroke="${p.outline}" stroke-width="4"/>
-        <polygon points="10,48 22,8 68,12 60,28 32,28 24,52" fill="${p.hair}" stroke="${p.outline}" stroke-width="4"/>
-        <polygon points="44,26 69,28 67,38 44,36" fill="${p.hairAccent ?? "#ef4444"}"/>
+        <polygon points="16,49 27,23 68,23 72,33 69,35 69,56 58,66 16,49" fill="${p.skin}"/>
+        <polygon points="6,11 32,11 24,33 13,49 6,49" fill="${p.hair}"/>
+        <polygon points="35,10 75,8 68,20 27,20" fill="${p.hair}"/>
+        <polygon points="48,26 70,26 69,34 48,33" fill="${p.hairAccent ?? "#ef4444"}"/>
       `;
     } else if (p.style === "boss") {
+      // Heavy Citadel Warden angular armored helm on identical V-chin socket!
       headShape = `
-        <polygon points="14,54 22,22 66,22 72,44 64,68 24,68" fill="${p.skin}" stroke="${p.outline}" stroke-width="4"/>
-        <polygon points="12,30 18,4 32,18 46,2 58,18 70,6 68,30" fill="${p.hair}" stroke="${p.outline}" stroke-width="4"/>
+        <polygon points="15,49 26,23 69,23 72,35 69,37 69,57 58,66 15,49" fill="${p.skin}"/>
+        <polygon points="6,12 31,12 24,34 12,50 6,50" fill="${p.hair}"/>
+        <polygon points="34,11 75,9 68,21 26,21" fill="${p.hair}"/>
+        <polygon points="46,27 71,27 69,35 46,34" fill="${p.hairAccent ?? "#fbbf24"}"/>
       `;
     } else if (p.style === "princess") {
+      // Geometric Princess Nova on identical V-chin socket!
       headShape = `
-        <polygon points="10,64 18,16 58,14 68,34 62,64 26,64" fill="${p.hair}" stroke="${p.outline}" stroke-width="4"/>
-        <polygon points="28,24 64,24 68,46 60,64 30,62" fill="${p.skin}" stroke="${p.outline}" stroke-width="3.5"/>
-        <polygon points="24,20 34,6 44,16 54,6 62,20" fill="${p.hairAccent ?? "#fbbf24"}" stroke="${p.outline}" stroke-width="3"/>
+        <polygon points="6,11 31,11 24,35 13,56 6,56" fill="${p.hair}"/>
+        <polygon points="34,11 73,9 67,20 27,20" fill="${p.hair}"/>
+        <polygon points="26,23 67,23 71,33 68,35 68,56 58,66 18,50 26,38" fill="${p.skin}"/>
+        <polygon points="28,9 34,2 41,8 48,2 55,8 62,2 64,9" fill="${p.hairAccent ?? "#FBB040"}"/>
       `;
     } else {
-      // Classic Pokking geometric gold pompadour + angular jaw
+      // EXACT goker King head geometry from king.svg (mirrored right into 80x76)!
+      // Clean 3-piece negative-space Bauhaus cutout: back hair, top hair, angular face + nose notch + V-chin!
       headShape = `
-        <polygon points="26,24 66,24 70,42 66,46 66,68 20,52" fill="${p.skin}" stroke="${p.outline}" stroke-width="4" stroke-linejoin="miter"/>
-        <polygon points="6,10 34,10 26,34 14,52 6,42" fill="${p.hair}" stroke="${p.outline}" stroke-width="4"/>
-        <polygon points="36,10 74,8 66,24 28,24" fill="${p.hair}" stroke="${p.outline}" stroke-width="4"/>
+        <polygon points="6,10 34,10 23,21 23,33 6,50" fill="${p.hair}"/>
+        <polygon points="38,10 75,8 68,20 28,20" fill="${p.hair}"/>
+        <polygon points="26,23 67,23 72,33 72,37 69,37 69,56 58,66 16,49 26,38" fill="${p.skin}"/>
       `;
     }
 
-    const tilt = i === 7 ? ` transform="rotate(-10 40 40)"` : "";
+    const tilt = i === 7 ? ` transform="rotate(-4 42 42)"` : "";
     frames.push(
       `<g transform="translate(${x0},0)"><g${tilt}>${headShape}${faceFeatures}</g></g>`,
     );
@@ -125,13 +137,18 @@ function buildHeadStrip(p: CutoutPalette): string {
 
 /**
  * Generates an 8-frame horizontal torso strip (8 x 78x56 = 624x56):
- * 0: idle, 1-6: walk sway, 7: hurt lean
+ * 0: idle, 1-6: subtle walk sway, 7: hurt recoil
+ *
+ * Exact interlocking geometry from goker's king.svg:
+ * - Sloped V-collar locking directly underneath head's V-chin (2.5px crisp paper gap!)
+ * - Foreground bent cyan sleeve with hand tucked neatly at hip
+ * - Front lapel strip + 3 crisp cream buttons
  */
 function buildTorsoStrip(p: CutoutPalette): string {
   const fw = 78;
   const fh = 56;
   const frames: string[] = [];
-  const sways = [0, -1.5, -2.5, -1, 1.5, 2.5, 1, -6];
+  const sways = [0, -1, -1.8, -0.8, 1, 1.8, 0.8, -4];
 
   for (let i = 0; i < 8; i++) {
     const x0 = i * fw;
@@ -139,12 +156,17 @@ function buildTorsoStrip(p: CutoutPalette): string {
     frames.push(`
       <g transform="translate(${x0},0)">
         <g transform="translate(${s},0)">
-          <polygon points="10,28 22,6 32,12 22,30 28,44 16,48" fill="${p.jacketShadow}" stroke="${p.outline}" stroke-width="4"/>
-          <polygon points="24,10 66,22 66,50 26,50 20,30" fill="${p.jacket}" stroke="${p.outline}" stroke-width="4"/>
-          <polygon points="68,18 76,12 76,50 68,50" fill="${p.jacket}" stroke="${p.outline}" stroke-width="3"/>
-          <circle cx="57" cy="30" r="2.3" fill="${p.outline}"/>
-          <circle cx="57" cy="37" r="2.3" fill="${p.outline}"/>
-          <circle cx="57" cy="44" r="2.3" fill="${p.outline}"/>
+          <!-- Foreground bent pocket arm (cyan sleeve + peach hand) -->
+          <polygon points="11,5 20,10 11,26 17,40 8,44 2,27" fill="${p.jacketShadow}"/>
+          <polygon points="10,46 21,42 22,45 17,50 11,49" fill="${p.skin}"/>
+          <!-- Main jacket body with V-collar matching head chin -->
+          <polygon points="24,10 62,24 62,45 22,45 18,30" fill="${p.jacket}"/>
+          <!-- Front lapel strip (clean negative-space vertical gap!) -->
+          <polygon points="65,24 74,16 74,45 65,45" fill="${p.jacket}"/>
+          <!-- 3 crisp jacket buttons -->
+          <circle cx="56" cy="29" r="1.6" fill="#fff8eb"/>
+          <circle cx="56" cy="35" r="1.6" fill="#fff8eb"/>
+          <circle cx="56" cy="41" r="1.6" fill="#fff8eb"/>
         </g>
       </g>
     `);
@@ -157,29 +179,33 @@ function buildTorsoStrip(p: CutoutPalette): string {
 /**
  * Generates an 8-frame horizontal legs strip (8 x 76x36 = 608x36):
  * 0: idle, 1-6: 6-frame geometric stride cycle, 7: jump tuck
+ *
+ * Exact crimson pants + sharp black wedge boots from goker's king.svg!
+ * Standing boot soles rest cleanly at y = 35.5 (ground line y = 36).
  */
 function buildLegsStrip(p: CutoutPalette): string {
   const fw = 76;
   const fh = 36;
-  // [leftFootX, leftFootY, rightFootX, rightFootY]
+  // [backBootX, backBootY, frontBootX, frontBootY]
   const poses: Array<[number, number, number, number]> = [
-    [12, 30, 56, 30], // 0 idle
-    [6, 30, 62, 27], // 1 walk
-    [16, 26, 52, 30], // 2 walk
-    [28, 30, 42, 25], // 3 walk
-    [54, 30, 12, 27], // 4 walk
-    [62, 28, 8, 30], // 5 walk
-    [40, 26, 24, 30], // 6 walk
-    [14, 21, 58, 19], // 7 jump tuck
+    [6, 35, 50, 35], // 0 idle (exact king.svg stance!)
+    [2, 35, 54, 32], // 1 walk
+    [14, 31, 46, 35], // 2 walk
+    [26, 35, 36, 30], // 3 walk
+    [48, 35, 8, 32], // 4 walk
+    [54, 33, 4, 35], // 5 walk
+    [36, 31, 20, 35], // 6 walk
+    [10, 26, 52, 24], // 7 jump tuck
   ];
 
-  const frames = poses.map(([lx, ly, rx, ry], i) => {
+  const frames = poses.map(([bx, by, fx, fy], i) => {
     const x0 = i * fw;
+    // Exact king.svg trouser silhouette + clean 2.5px negative-space boot separation!
     return `
       <g transform="translate(${x0},0)">
-        <polygon points="18,4 58,4 54,18 ${rx},${ry - 4} ${rx - 10},${ry - 4} 38,16 ${lx + 10},${ly - 4} ${lx},${ly - 4}" fill="${p.pants}" stroke="${p.outline}" stroke-width="4" stroke-linejoin="miter"/>
-        <polygon points="${lx - 4},${ly - 5} ${lx + 14},${ly - 5} ${lx + 16},${ly + 2} ${lx - 4},${ly + 2}" fill="${p.boot}" stroke="${p.outline}" stroke-width="3"/>
-        <polygon points="${rx - 6},${ry - 5} ${rx + 12},${ry - 5} ${rx + 14},${ry + 2} ${rx - 6},${ry + 2}" fill="${p.boot}" stroke="${p.outline}" stroke-width="3"/>
+        <polygon points="10,4 66,4 66,24 ${fx + 14},${fy - 8} ${fx + 2},${fy - 11} 44,15 ${bx + 24},${by - 9} ${bx + 1},${by - 12} 6,13" fill="${p.pants}"/>
+        <polygon points="${bx},${by - 9} ${bx + 25},${by - 5} ${bx + 25},${by} ${bx},${by}" fill="${p.boot}"/>
+        <polygon points="${fx},${fy - 8} ${fx + 20},${fy - 3} ${fx + 20},${fy} ${fx},${fy}" fill="${p.boot}"/>
       </g>
     `;
   });
@@ -191,39 +217,75 @@ function buildLegsStrip(p: CutoutPalette): string {
 
 /**
  * Generates an 8-frame horizontal POKE arm strip (8 x 92x52 = 736x52):
- * 0: idle, 1: poke windup, 2: POKE FULL EXTEND (pointing finger!),
- * 3: poke recoil, 4: point, 5: wave, 6: hurt, 7: cheer
+ * 0: idle, 1: windup, 2: POKE! (extended pointing finger!), 3: recoil,
+ * 4: point, 5: wave, 6: hurt, 7: cheer (raised sword salute!)
+ *
+ * Matches goker's exact cyan sleeve + 4-finger peach closed fist (media_1798668513551_622a8608.png)
+ * so handle-free weapons mount right at the front of the knuckles with zero palm-handle needed!
  */
 function buildPokeArmStrip(p: CutoutPalette): string {
   const fw = 92;
   const fh = 52;
-  // [elbowX, elbowY, handX, handY, fingerExt, angleDeg]
-  const poses: Array<[number, number, number, number, number, number]> = [
-    [22, 32, 46, 30, 8, 8], // 0 idle
-    [14, 30, 32, 26, 10, -8], // 1 windup
-    [40, 26, 66, 24, 22, 0], // 2 POKE FULL EXTEND!
-    [28, 28, 52, 28, 12, 4], // 3 recoil
-    [34, 24, 62, 20, 18, -6], // 4 point
-    [28, 18, 50, 10, 12, -32], // 5 wave
-    [16, 22, 34, 16, 8, -22], // 6 hurt
-    [26, 14, 48, 8, 14, -40], // 7 cheer
-  ];
 
-  const frames = poses.map(([ex, ey, hx, hy, finger, _deg], i) => {
-    const x0 = i * fw;
-    const pokeSpark =
-      i === 2
-        ? `<path d="M${hx + finger + 3} ${hy - 7} L${hx + finger + 8} ${hy - 12} M${hx + finger + 4} ${hy} L${hx + finger + 10} ${hy} M${hx + finger + 3} ${hy + 7} L${hx + finger + 8} ${hy + 12}" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>`
-        : "";
+  function drawFist(cx: number, cy: number, rotDeg: number, pointing = false): string {
+    const pointer = pointing
+      ? `<polygon points="10,-3 22,-3 22,1 10,1" fill="${p.glove}"/>`
+      : "";
     return `
-      <g transform="translate(${x0},0)">
-        <polygon points="8,24 ${ex},${ey - 6} ${hx},${hy - 6} ${hx},${hy + 6} ${ex},${ey + 7} 8,34" fill="${p.jacketShadow}" stroke="${p.outline}" stroke-width="4" stroke-linejoin="miter"/>
-        <polygon points="${hx - 2},${hy - 8} ${hx + 11},${hy - 8} ${hx + 11},${hy + 8} ${hx - 2},${hy + 8}" fill="${p.glove}" stroke="${p.outline}" stroke-width="3.5"/>
-        <polygon points="${hx + 7},${hy - 6} ${hx + finger},${hy - 4} ${hx + finger},${hy + 2} ${hx + 7},${hy + 2}" fill="${p.glove}" stroke="${p.outline}" stroke-width="3"/>
-        ${pokeSpark}
+      <g transform="translate(${cx},${cy}) rotate(${rotDeg})">
+        <!-- Back of hand & thumb knuckle -->
+        <polygon points="0,-6 11,-7 12,1 6,1 5,-3 0,-2" fill="${p.glove}"/>
+        <!-- 4 crisp geometric fingers with negative-space gaps -->
+        <rect x="0" y="1" width="3" height="6" rx="0.6" fill="${p.glove}"/>
+        <rect x="4" y="1" width="3" height="6" rx="0.6" fill="${p.glove}"/>
+        <rect x="8" y="1" width="3" height="5.5" rx="0.6" fill="${p.glove}"/>
+        ${pointer}
       </g>
     `;
-  });
+  }
+
+  const frames: string[] = [
+    // 0: idle (slight gentle elbow dip + closed fist)
+    `<g transform="translate(0,0)">
+      <polygon points="4,22 28,28 54,27 55,34 27,37 4,32" fill="${p.jacketShadow}"/>
+      ${drawFist(59, 29, -12, false)}
+    </g>`,
+    // 1: windup (sharp V-elbow pulled back ready to thrust!)
+    `<g transform="translate(${fw * 1},0)">
+      <polygon points="4,20 20,33 38,21 43,27 20,42 4,29" fill="${p.jacketShadow}"/>
+      ${drawFist(44, 21, -24, false)}
+    </g>`,
+    // 2: POKE! (full straight extension + crisp pointing finger!)
+    `<g transform="translate(${fw * 2},0)">
+      <polygon points="4,21 63,22 64,29 4,31" fill="${p.jacketShadow}"/>
+      ${drawFist(68, 25, -4, true)}
+    </g>`,
+    // 3: recoil (returning dip)
+    `<g transform="translate(${fw * 3},0)">
+      <polygon points="4,22 26,29 52,28 53,35 25,38 4,32" fill="${p.jacketShadow}"/>
+      ${drawFist(57, 30, -14, false)}
+    </g>`,
+    // 4: point (long reach angled slightly upward)
+    `<g transform="translate(${fw * 4},0)">
+      <polygon points="4,23 36,26 66,18 68,25 36,34 4,33" fill="${p.jacketShadow}"/>
+      ${drawFist(71, 19, -22, false)}
+    </g>`,
+    // 5: wave (angled up cleanly)
+    `<g transform="translate(${fw * 5},0)">
+      <polygon points="4,24 30,21 56,8 60,15 32,29 4,33" fill="${p.jacketShadow}"/>
+      ${drawFist(61, 9, -38, false)}
+    </g>`,
+    // 6: hurt (tight defensive bend up)
+    `<g transform="translate(${fw * 6},0)">
+      <polygon points="4,22 24,25 40,12 46,17 26,34 4,31" fill="${p.jacketShadow}"/>
+      ${drawFist(47, 11, -48, false)}
+    </g>`,
+    // 7: cheer (triumphant salute holding sword high!)
+    `<g transform="translate(${fw * 7},0)">
+      <polygon points="4,24 32,19 58,6 62,13 34,27 4,33" fill="${p.jacketShadow}"/>
+      ${drawFist(63, 7, -42, false)}
+    </g>`,
+  ];
 
   return svgToDataUrl(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${fw * 8}" height="${fh}" viewBox="0 0 ${fw * 8} ${fh}">${frames.join("")}</svg>`,
@@ -231,13 +293,14 @@ function buildPokeArmStrip(p: CutoutPalette): string {
 }
 
 /**
- * Generates a 1-frame Sacred Scepter / Prop SVG (64x24).
+ * Generates a 1-frame handle-free Bauhaus Royal Sword prop SVG (62x28).
  */
 function buildScepterProp(p: CutoutPalette): string {
   return svgToDataUrl(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="64" height="28" viewBox="0 0 64 28">
-      <rect x="4" y="11" width="42" height="6" fill="${p.propMain}" stroke="${p.outline}" stroke-width="3"/>
-      <polygon points="44,14 54,4 62,14 54,24" fill="${p.propAccent}" stroke="${p.outline}" stroke-width="3"/>
+    <svg xmlns="http://www.w3.org/2000/svg" width="62" height="28" viewBox="0 0 62 28">
+      <rect x="2" y="4" width="5" height="20" fill="${p.propMain}"/>
+      <polygon points="9,10 51,10 60,13 9,13" fill="${p.propMain}"/>
+      <polygon points="9,15 60,15 51,18 9,18" fill="${p.propMain}"/>
     </svg>
   `);
 }
@@ -262,11 +325,12 @@ export function createGeometricPuppetSpec(
     scale: options?.scale ?? 1,
     collider: { width: 72, height: 122 },
     pokeReach: 56,
+    // Exact zero-gap interlocking sockets matching king.svg!
     sockets: {
-      neck: { x: 40, y: 8 },
-      shoulder: { x: 52, y: 20 },
+      neck: { x: 40, y: 12 },
+      shoulder: { x: 64, y: 24 },
       hip: { x: 38, y: 46 },
-      hand: { x: 64, y: 24 },
+      hand: { x: 66, y: 25 },
     },
     parts: {
       head: classic?.head
@@ -282,7 +346,7 @@ export function createGeometricPuppetSpec(
             frames: 8,
             frameWidth: 80,
             frameHeight: 76,
-            pivot: { x: 40, y: 66 },
+            pivot: { x: 34, y: 59 },
           },
       torso: classic?.torso
         ? {
@@ -312,28 +376,28 @@ export function createGeometricPuppetSpec(
             frames: 8,
             frameWidth: 76,
             frameHeight: 36,
-            pivot: { x: 38, y: 6 },
+            pivot: { x: 32, y: 4 },
           },
       arm: {
         src: buildPokeArmStrip(palette),
         frames: 8,
         frameWidth: 92,
         frameHeight: 52,
-        pivot: { x: 14, y: 28 },
+        pivot: { x: 10, y: 28 },
       },
       prop: {
         src: buildScepterProp(palette),
         frames: 1,
-        frameWidth: 64,
+        frameWidth: 62,
         frameHeight: 28,
-        pivot: { x: 10, y: 14 },
+        pivot: { x: 2, y: 14 },
       },
     },
   };
 }
 
 /**
- * Built-in ready-to-play & mix-and-match character roster.
+ * Built-in ready-to-play & mix-and-match character roster (all using goker's seamless Bauhaus anatomy!).
  */
 export function createBuiltinPuppets(options?: {
   classicImageBase?: string;
@@ -342,20 +406,20 @@ export function createBuiltinPuppets(options?: {
 
   const kingClassic = createGeometricPuppetSpec(
     "king_classic",
-    "Classic Pokking",
-    "The original geometric cutout King with an 8-frame expressive head and signature Poke arm.",
+    "Classic POKKING",
+    "The original geometric cutout King faithfully built from goker's vector artwork with 8-frame expressions and handle-free sword mount.",
     {
-      skin: "#f6c6a5",
-      hair: "#f2a73b",
-      jacket: "#0b6ea8",
-      jacketShadow: "#00a2e8",
-      pants: "#a91d22",
-      boot: "#18181b",
-      glove: "#f28c38",
-      propMain: "#fbbf24",
-      propAccent: "#38bdf8",
+      skin: "#F6C0A5",
+      hair: "#FBB040",
+      jacket: "#1B75BC",
+      jacketShadow: "#00AEEF",
+      pants: "#BE1E2D",
+      boot: "#111113",
+      glove: "#F6BF9A",
+      propMain: "#5E7075",
+      propAccent: "#FBB040",
       outline: "#fff8eb",
-      eye: "#27272a",
+      eye: "#414042",
       style: "king",
     },
     base
@@ -371,20 +435,20 @@ export function createBuiltinPuppets(options?: {
   const shadowRaider = createGeometricPuppetSpec(
     "shadow_raider",
     "Shadow Raider",
-    "Rival realm patrol puppet built on the exact same 4-part modular rig.",
+    "Rival realm patrol puppet built on the exact same seamless Bauhaus rig.",
     {
-      skin: "#cbd5e1",
-      hair: "#1e1b4b",
-      hairAccent: "#ef4444",
-      jacket: "#312e81",
-      jacketShadow: "#4338ca",
-      pants: "#18181b",
-      boot: "#dc2626",
-      glove: "#ef4444",
-      propMain: "#64748b",
-      propAccent: "#ef4444",
+      skin: "#CBD5E1",
+      hair: "#1E1B4B",
+      hairAccent: "#EA433E",
+      jacket: "#27272A",
+      jacketShadow: "#4338CA",
+      pants: "#18181B",
+      boot: "#EA433E",
+      glove: "#CBD5E1",
+      propMain: "#64748B",
+      propAccent: "#EA433E",
       outline: "#fff8eb",
-      eye: "#0f172a",
+      eye: "#0F172A",
       style: "raider",
     },
   );
@@ -392,22 +456,23 @@ export function createBuiltinPuppets(options?: {
   const citadelBoss = createGeometricPuppetSpec(
     "citadel_boss",
     "Citadel Warden",
-    "Heavy crowned realm boss (1.35x scale) guarding the stolen Sacred Scepter.",
+    "Armored Citadel boss (1.28x scale) wearing the stolen Royal Crown.",
     {
-      skin: "#d6d3d1",
-      hair: "#f59e0b",
-      jacket: "#7f1d1d",
-      jacketShadow: "#b91c1c",
+      skin: "#D6D3D1",
+      hair: "#451A1A",
+      hairAccent: "#FBB040",
+      jacket: "#7F1D1D",
+      jacketShadow: "#B91C1C",
       pants: "#292524",
-      boot: "#0c0a09",
-      glove: "#f59e0b",
-      propMain: "#f59e0b",
-      propAccent: "#ef4444",
+      boot: "#111113",
+      glove: "#D6D3D1",
+      propMain: "#5E7075",
+      propAccent: "#FBB040",
       outline: "#fff8eb",
-      eye: "#1c1917",
+      eye: "#1C1917",
       style: "boss",
     },
-    { scale: 1.32 },
+    { scale: 1.28 },
   );
 
   const princessNova = createGeometricPuppetSpec(
@@ -415,18 +480,18 @@ export function createBuiltinPuppets(options?: {
     "Princess Nova",
     "Playable heroine and Campaign v2 rescue target.",
     {
-      skin: "#fbd3b6",
-      hair: "#7c2d12",
-      hairAccent: "#fbbf24",
+      skin: "#FBD3B6",
+      hair: "#7C2D12",
+      hairAccent: "#FBB040",
       jacket: "#047857",
-      jacketShadow: "#10b981",
-      pants: "#065f46",
-      boot: "#1c1917",
-      glove: "#fbbf24",
-      propMain: "#fbbf24",
-      propAccent: "#34d399",
+      jacketShadow: "#10B981",
+      pants: "#065F46",
+      boot: "#1C1917",
+      glove: "#FBD3B6",
+      propMain: "#5E7075",
+      propAccent: "#34D399",
       outline: "#fff8eb",
-      eye: "#18181b",
+      eye: "#414042",
       style: "princess",
     },
   );
@@ -434,20 +499,20 @@ export function createBuiltinPuppets(options?: {
   const cyberPigeon = createGeometricPuppetSpec(
     "cyber_pigeon",
     "Cyber Pigeon",
-    "Proof that any wild AI-generated character slots right into Pokking in seconds.",
+    "Proof that any wild AI-generated character slots right into POKKING in seconds.",
     {
-      skin: "#94a3b8",
+      skin: "#94A3B8",
       hair: "#334155",
-      hairAccent: "#f59e0b",
-      jacket: "#0f766e",
-      jacketShadow: "#14b8a6",
-      pants: "#f59e0b",
-      boot: "#ea580c",
-      glove: "#06b6d4",
-      propMain: "#22d3ee",
-      propAccent: "#f43f5e",
+      hairAccent: "#FBB040",
+      jacket: "#0F766E",
+      jacketShadow: "#14B8A6",
+      pants: "#F59E0B",
+      boot: "#EA580C",
+      glove: "#94A3B8",
+      propMain: "#5E7075",
+      propAccent: "#22D3EE",
       outline: "#fff8eb",
-      eye: "#0f172a",
+      eye: "#0F172A",
       style: "pigeon",
     },
   );
@@ -517,7 +582,7 @@ export function buildPartGuideSvg(slot: PartSlot): string {
     torso: { w: 78, h: 56 },
     legs: { w: 76, h: 36 },
     arm: { w: 92, h: 52 },
-    prop: { w: 64, h: 28 },
+    prop: { w: 62, h: 28 },
   };
 
   const info = dims[slot];
@@ -527,8 +592,8 @@ export function buildPartGuideSvg(slot: PartSlot): string {
     .map((label, idx) => {
       const x = idx * info.w;
       return `
-        <rect x="${x + 1}" y="1" width="${info.w - 2}" height="${info.h - 2}" fill="${idx % 2 === 0 ? "#fafafa" : "#f4f4f5"}" stroke="#a1a1aa" stroke-dasharray="3 3"/>
-        <text x="${x + info.w / 2}" y="${info.h - 6}" text-anchor="middle" font-family="monospace" font-size="9" fill="#52525b">${label}</text>
+        <rect x="${x + 1}" y="1" width="${info.w - 2}" height="${info.h - 2}" fill="${idx % 2 === 0 ? "#faf4e8" : "#f4ecdd"}" stroke="#c8b89d" stroke-dasharray="3 3"/>
+        <text x="${x + info.w / 2}" y="${info.h - 6}" text-anchor="middle" font-family="monospace" font-size="9" fill="#645c52">${label}</text>
       `;
     })
     .join("");
@@ -540,8 +605,8 @@ export function buildPartGuideSvg(slot: PartSlot): string {
  * Copy-paste prompt for ANY text AI chat (ChatGPT / Gemini / Claude)
  * to output an instant playable .pok.json character pack.
  */
-export const AI_CHARACTER_PROMPT_JSON = `Create a playable Pokking character as a single valid JSON object (schemaVersion: 1).
-Art style: bold flat-shaded Bauhaus geometric paper-cutout polygons with thick #fff8eb cream sticker outlines, facing RIGHT.
+export const AI_CHARACTER_PROMPT_JSON = `Create a playable POKKING character as a single valid JSON object (schemaVersion: 1).
+Art style: bold flat-shaded Bauhaus geometric paper-cutout polygons with crisp negative-space separation (no gradients, no shadows), facing RIGHT.
 Return ONLY valid JSON (no markdown commentary outside the JSON block).
 
 Schema:
@@ -554,24 +619,25 @@ Schema:
   "collider": { "width": 72, "height": 122 },
   "pokeReach": 56,
   "sockets": {
-    "neck": { "x": 40, "y": 8 },
-    "shoulder": { "x": 52, "y": 20 },
+    "neck": { "x": 40, "y": 12 },
+    "shoulder": { "x": 64, "y": 24 },
     "hip": { "x": 38, "y": 46 },
-    "hand": { "x": 64, "y": 24 }
+    "hand": { "x": 66, "y": 25 }
   },
   "parts": {
-    "head":  { "src": "data:image/svg+xml;utf8,...", "frames": 1, "frameWidth": 80, "frameHeight": 76, "pivot": { "x": 40, "y": 66 } },
-    "torso": { "src": "data:image/svg+xml;utf8,...", "frames": 1, "frameWidth": 78, "frameHeight": 56, "pivot": { "x": 39, "y": 28 } },
-    "legs":  { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 76, "frameHeight": 36, "pivot": { "x": 38, "y": 6 } },
-    "arm":   { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 92, "frameHeight": 52, "pivot": { "x": 14, "y": 28 } }
+    "head":  { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 80, "frameHeight": 76, "pivot": { "x": 34, "y": 59 } },
+    "torso": { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 78, "frameHeight": 56, "pivot": { "x": 39, "y": 28 } },
+    "legs":  { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 76, "frameHeight": 36, "pivot": { "x": 32, "y": 4 } },
+    "arm":   { "src": "data:image/svg+xml;utf8,...", "frames": 8, "frameWidth": 92, "frameHeight": 52, "pivot": { "x": 10, "y": 28 } }
   }
 }
 
 Frame rules:
 - Use frames: 1 (single frame) OR frames: 8 (horizontal strip width = frameWidth * 8).
-- legs (8 frames): 0=idle, 1..6=walk cycle, 7=jump.
-- arm (8 frames): 0=idle, 1=poke windup, 2=poke extend (pointing finger right!), 3=recoil, 4=point, 5=wave, 6=hurt, 7=cheer.
-- head (1 or 8 frames): 0=idle, 1=blink, 2=mouth half-open, 3=mouth wide, 4=grin, 5=surprised, 6=angry, 7=dizzy.
+- Z-order: legs -> prop -> arm (behind torso) -> torso -> head -> crown.
+- legs (8 frames): 0=idle, 1..6=walk cycle, 7=jump (boot soles at y=35..36).
+- arm (8 frames): 0=idle, 1=windup, 2=poke extend (pointing finger!), 3=recoil, 4=point, 5=wave, 6=hurt, 7=cheer (closed fist mounts handle-free weapons!).
+- head (1 or 8 frames): 0=idle, 1=blink, 2=talk1, 3=talk2, 4=grin, 5=shock, 6=angry, 7=dizzy.
 - URL-encode # as %23 inside data:image/svg+xml;utf8,... strings.
 
 Character concept I want you to design: [DESCRIBE YOUR CHARACTER HERE]`;
@@ -580,12 +646,12 @@ Character concept I want you to design: [DESCRIBE YOUR CHARACTER HERE]`;
  * Copy-paste prompt for Image AI generators (Nano Banana / Midjourney / DALL-E)
  * to generate a clean 8-frame horizontal PNG strip for one part.
  */
-export const AI_CHARACTER_PROMPT_IMAGE = `Use the attached Pokking Reference Sheet + Guide image as your exact spatial template.
-Redraw the sprite strip in flat-shaded Bauhaus geometric paper-cutout style with crisp cream (#FFF8EB) sticker outlines, facing RIGHT, on a PURE SOLID #FFFFFF WHITE background.
-Keep EVERY frame centered in its exact same horizontal slot (equal spacing left to right, NO drop shadows, NO grid lines, NO text labels in the final output image):
+export const AI_CHARACTER_PROMPT_IMAGE = `Use the attached POKKING Reference Sheet + Guide image as your exact spatial template.
+Redraw the sprite strip in flat-shaded Bauhaus geometric paper-cutout style with clean negative-space gaps, facing RIGHT, on a PURE SOLID #FFFFFF WHITE background (or transparent PNG).
+Keep EVERY frame centered in its exact same horizontal slot (equal spacing left to right, NO drop shadows, NO gradients, NO grid lines, NO text labels in the final output image):
 - HEAD (8 frames): 0:idle, 1:blink, 2:talk half-open mouth, 3:talk wide mouth, 4:mischievous poke grin, 5:surprised, 6:angry, 7:dizzy.
 - LEGS (8 frames): 0:idle, 1..6:walking stride cycle, 7:jump tuck.
-- ARM (8 frames): 0:idle, 1:poke windup, 2:pointing finger poking straight right, 3:recoil, 4:pointing, 5:waving, 6:hurt, 7:cheering.
+- ARM (8 frames): 0:idle (closed fist), 1:poke windup, 2:pointing finger poking straight right, 3:recoil, 4:point, 5:wave, 6:hurt, 7:cheer.
 - TORSO (8 frames): 0:idle, 1..6:walk sway, 7:hurt recoil.
 
 Character concept to draw: [DESCRIBE YOUR CHARACTER HERE]`;
@@ -593,7 +659,7 @@ Character concept to draw: [DESCRIBE YOUR CHARACTER HERE]`;
 /**
  * Copy-paste prompt for ANY AI chat to write a playable/recordable POKSCRIPT cartoon.
  */
-export const AI_STORY_SCRIPT_PROMPT = `Write a short 10-to-20 second Pokking 2D cartoon skit using POKSCRIPT v1.
+export const AI_STORY_SCRIPT_PROMPT = `Write a short 10-to-20 second POKKING 2D cartoon skit using POKSCRIPT v1.
 Output ONLY the plain POKSCRIPT text block.
 
 Syntax:

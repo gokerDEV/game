@@ -155,6 +155,7 @@ describe("@goker/game puppet rig & validator", () => {
       "arm",
       "torso",
       "head",
+      "crown",
     ]);
 
     const actor = createPuppetRuntime({
@@ -165,18 +166,22 @@ describe("@goker/game puppet rig & validator", () => {
       y: 400,
       facing: 1,
       propVisible: true,
+      crownVisible: true,
     });
     actor.activity = "crouch";
     const crouchPose = resolvePuppetPose(actor, king);
     expect(crouchPose.crouchOffsetY).toBeGreaterThan(0);
 
-    // Mock minimal 2D context to verify exact draw order
+    // Mock minimal 2D context to verify exact draw order (crown frontmost!)
     const layers: string[] = [];
     const noop = () => {};
     const mockCtx = {
       save: noop,
       restore: noop,
       beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
       ellipse: noop,
       fill: noop,
       stroke: noop,
@@ -194,7 +199,7 @@ describe("@goker/game puppet rig & validator", () => {
     renderPuppet(mockCtx, actor, king, () => undefined, {
       onDrawLayer: (l) => layers.push(l),
     });
-    expect(layers).toEqual(["legs", "prop", "arm", "torso", "head"]);
+    expect(layers).toEqual(["legs", "prop", "arm", "torso", "head", "crown"]);
 
     // Verify deterministic SVG compositor & schema
     const previewSvg = renderPuppetToSvg(king, { activity: "poke", showSockets: true });

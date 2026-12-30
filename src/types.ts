@@ -118,7 +118,8 @@ export interface WeaponSpec {
 
 export interface WeaponPickupRuntime {
   id: string;
-  weaponId: string;
+  kind: "weapon" | "crown";
+  weaponId?: string;
   x: number;
   y: number;
   vy: number;
@@ -151,6 +152,10 @@ export interface PuppetRuntime {
   stunTicks: number;
   /** Remaining hit flash / knockback ticks. */
   hurtTicks: number;
+  /** Ticks elapsed since last damage (enables retreat-to-recover HP regen). */
+  ticksSinceHit: number;
+  /** True while actively regenerating HP out of danger. */
+  recovering: boolean;
   /** Remaining emotion override ticks (0 = return to neutral). */
   emotionTicks: number;
   /** Remaining emote override ticks (0 = return to none). */
@@ -404,6 +409,8 @@ export interface WorldEvent {
     | "chapter_fail"
     | "shoot"
     | "pickup"
+    | "crown_pickup"
+    | "heal"
     | "extra_attempt";
   actorId?: string;
   weaponId?: string;
