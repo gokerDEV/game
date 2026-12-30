@@ -1,0 +1,27 @@
+# @goker/game — AI & Developer Entry Point (llms.txt)
+
+@goker/game is a zero-dependency TypeScript 2D modular puppet, bidirectional platformer, plain-text cartoon director (POKSCRIPT v1), and WebM recorder powering https://pokking.com.
+
+## Character Pack Contract (.pok.json, schemaVersion: 1)
+Every character (Hero, Enemy, Boss, NPC) has 4 modular parts (`head`, `torso`, `legs`, `arm`) + optional `prop`.
+Each part uses either `frames: 1` (static) or `frames: 8` (horizontal strip, total width = frameWidth * 8).
+
+8-frame canonical maps:
+- head:  0=idle, 1=blink, 2=talkHalf, 3=talkWide, 4=grin, 5=surprised, 6=angry, 7=dizzy
+- torso: 0=idle, 1..6=walk sway, 7=hurt
+- legs:  0=idle, 1..6=walk stride, 7=jump
+- arm:   0=idle, 1=pokeWindup, 2=pokeExtend, 3=pokeRecoil, 4=point, 5=wave, 6=hurt, 7=cheer
+
+## POKSCRIPT v1 Quick Syntax
+title: Scene Title
+aspect: 9:16
+realm: skyfall-meadow
+cast:
+  king: king_classic @ x:200 face:right
+  rival: shadow_raider @ x:520 face:left
+0.0s king enter sky
+0.8s king say "Hello!" 1.8s
+2.7s king walk right 1.0s
+3.8s king poke
+3.9s rival react surprised 1.0s
+3.9s rival jump

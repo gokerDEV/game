@@ -1,0 +1,339 @@
+/**
+ * @goker/game — Core strict type definitions for modular 2D puppets,
+ * bidirectional side-scrolling worlds, POKSCRIPT story beats, and WebM export.
+ */
+
+export type PartSlot = "head" | "torso" | "legs" | "arm" | "prop";
+
+export type Facing = 1 | -1;
+
+export type AspectPreset = "16:9" | "9:16";
+
+export type PuppetEmotion =
+  | "neutral"
+  | "blink"
+  | "talkHalf"
+  | "talkWide"
+  | "grin"
+  | "surprised"
+  | "angry"
+  | "dizzy";
+
+export type PuppetEmote = "none" | "point" | "wave" | "hurt" | "cheer";
+
+export type PuppetActivity = "idle" | "walk" | "jump" | "poke" | "stunned";
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+/**
+ * Independent cropped module for one anatomical part.
+ * Horizontal strip of either 1 frame (static) or 8 frames (full animation).
+ */
+export interface PartModuleSpec {
+  /** Image URL or data:image/... URI (PNG, WebP, or inline SVG data URI). */
+  src: string;
+  /** Number of horizontal frames in the strip (1 or 8; engine supports any positive integer). */
+  frames: number;
+  /** Logical width of one frame in puppet design pixels. */
+  frameWidth: number;
+  /** Logical height of one frame in puppet design pixels. */
+  frameHeight: number;
+  /** Anchor pivot inside the frame (in logical pixels) that mounts to its parent socket. */
+  pivot: Point2D;
+  /** Optional fine-tuning offset relative to the socket. */
+  offset?: Point2D;
+  /** Optional scale multiplier for this individual part. */
+  scale?: number;
+}
+
+/**
+ * Socket anchor points defined in `torso` local frame coordinates.
+ */
+export interface PuppetSockets {
+  neck: Point2D;
+  shoulder: Point2D;
+  hip: Point2D;
+  /** Hand anchor inside the `arm` frame coordinates for mounting `prop`. */
+  hand: Point2D;
+}
+
+/**
+ * Complete portable character pack (.pok.json).
+ * Every Hero, Enemy, Boss, and NPC uses this exact same schema.
+ */
+export interface PuppetSpec {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  author?: string;
+  description?: string;
+  /** Overall scale multiplier (e.g. 1.0 for Hero/Enemy, 1.35 for Boss). */
+  scale?: number;
+  /** Bounding box dimensions in logical pixels (measured from feet center). */
+  collider: {
+    width: number;
+    height: number;
+  };
+  /** Active poke reach in logical pixels beyond the front collider edge. */
+  pokeReach?: number;
+  sockets: PuppetSockets;
+  parts: {
+    head: PartModuleSpec;
+    torso: PartModuleSpec;
+    legs: PartModuleSpec;
+    arm: PartModuleSpec;
+    prop?: PartModuleSpec;
+  };
+}
+
+/** Runtime state of any Puppet actor (Hero, Enemy, Boss, or Cutscene Cast). */
+export interface PuppetRuntime {
+  id: string;
+  specId: string;
+  role: "hero" | "enemy" | "boss" | "npc";
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: Facing;
+  hp: number;
+  maxHp: number;
+  scale: number;
+  activity: PuppetActivity;
+  emotion: PuppetEmotion;
+  emote: PuppetEmote;
+  /** Remaining ticks for current poke animation (0 = not poking). */
+  pokeTicks: number;
+  /** Total duration of a poke cycle in ticks (default 12 ticks @ 30fps = 0.4s). */
+  pokeDuration: number;
+  /** Cooldown ticks before next poke allowed. */
+  pokeCooldown: number;
+  /** Remaining stun ticks (from obstacle/enemy collision). */
+  stunTicks: number;
+  /** Remaining hit flash / knockback ticks. */
+  hurtTicks: number;
+  /** Remaining emotion override ticks (0 = return to neutral). */
+  emotionTicks: number;
+  /** Remaining emote override ticks. */
+  emoteTicks: number;
+  /** Walk cycle phase counter (advances while moving on ground). */
+  walkPhase: number;
+  /** Idle tick counter (drives subtle breathing & blinking). */
+  idleTicks: number;
+  /** Whether standing on ground. */
+  grounded: boolean;
+  /** Active speech bubble if talking. */
+  speech: {
+    text: string;
+    remainingTicks: number;
+    totalTicks: number;
+  } | null;
+  /** Whether currently equipped with a prop (e.g. Sacred Scepter). */
+  propVisible: boolean;
+  /** Enemy-specific AI metadata. */
+  ammo: number;
+  fireCooldown: number;
+  patrolOriginX: number;
+  patrolRange: number;
+  /** Entity death fade ticks (0 = alive, >0 = dying, removed once 0 after dying). */
+  dying: boolean;
+  dyingTicks: number;
+  /** Whether this poke swing has already landed a hit (prevents multi-hit per poke). */
+  pokeHitLanded: boolean;
+}
+
+export interface RealmTheme {
+  id: string;
+  name: string;
+  skyTop: string;
+  skyBottom: string;
+  rayColor: string;
+  sunColor: string;
+  mountainFar: string;
+  mountainNear: string;
+  treeColor: string;
+  groundColor: string;
+  groundCrackColor: string;
+  accentColor: string;
+  /** Optional custom boiling-line sky images (2 frames). */
+  skyImages?: [string, string];
+  /** Optional custom landscape image. */
+  landscapeImage?: string;
+  /** Optional custom ground tile image. */
+  groundImage?: string;
+}
+
+export interface ObstacleSpawnSpec {
+  id?: string;
+  location: number;
+  kind?: "egg" | "crate" | "spike";
+}
+
+export interface EnemySpawnSpec {
+  id?: string;
+  location: number;
+  specId?: string;
+  ammo: number;
+  hp?: number;
+  isBoss?: boolean;
+  scale?: number;
+}
+
+export interface BeatCommand {
+  /** Start time in seconds relative to scene start. */
+  atSec: number;
+  actor: string;
+  action:
+    | "enter"
+    | "walk"
+    | "jump"
+    | "poke"
+    | "say"
+    | "react"
+    | "emote"
+    | "turn"
+    | "equip"
+    | "camera"
+    | "wait";
+  /** Action-specific parameters. */
+  direction?: Facing;
+  entryMode?: "sky" | "left" | "right";
+  durationSec?: number;
+  distance?: number;
+  text?: string;
+  emotion?: PuppetEmotion;
+  emote?: PuppetEmote;
+  visible?: boolean;
+  zoom?: number;
+  shake?: number;
+}
+
+export interface StoryActorSpec {
+  alias: string;
+  specId: string;
+  x: number;
+  facing: Facing;
+  scale?: number;
+  propVisible?: boolean;
+}
+
+export interface StoryScript {
+  title: string;
+  aspect: AspectPreset;
+  realmId: string;
+  cast: StoryActorSpec[];
+  beats: BeatCommand[];
+  totalDurationSec: number;
+}
+
+export interface ChapterSpec {
+  id: string;
+  index: number;
+  title: string;
+  subtitle?: string;
+  realmId: string;
+  /** +1 = left-to-right (Campaign v1), -1 = right-to-left (Campaign v2). */
+  direction: Facing;
+  journey: number;
+  timeLimitSec: number;
+  stakesCount?: number;
+  stakesLabel?: string;
+  obstacles: ObstacleSpawnSpec[];
+  enemies: EnemySpawnSpec[];
+  introBeats?: BeatCommand[];
+  outroBeats?: BeatCommand[];
+  /** Whether hero holds their equipped prop during this chapter. */
+  heroPropVisible?: boolean;
+  /** Optional NPC waiting at the end of the chapter (e.g. Princess or Scepter pedestal). */
+  goalNpc?: {
+    alias: string;
+    specId: string;
+    facing: Facing;
+  };
+}
+
+export interface CampaignSpec {
+  id: string;
+  title: string;
+  subtitle: string;
+  direction: Facing;
+  defaultHeroId: string;
+  defaultEnemyId: string;
+  defaultBossId: string;
+  chapters: ChapterSpec[];
+}
+
+export interface InputState {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  poke: boolean;
+}
+
+export interface ObstacleRuntime {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: "egg" | "crate" | "spike";
+  frame: number;
+  dying: boolean;
+  dyingTicks: number;
+}
+
+export interface ProjectileRuntime {
+  id: string;
+  ownerId: string;
+  x: number;
+  y: number;
+  vx: number;
+  w: number;
+  h: number;
+  remainingRange: number;
+  color: string;
+}
+
+export interface FloatingPop {
+  id: string;
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  color: string;
+  remainingTicks: number;
+  totalTicks: number;
+}
+
+export interface CameraState {
+  x: number;
+  y: number;
+  zoom: number;
+  shakeTicks: number;
+  shakeIntensity: number;
+}
+
+export type GamePhase =
+  | "intro"
+  | "playing"
+  | "outro"
+  | "chapter_complete"
+  | "campaign_complete"
+  | "failed";
+
+export interface WorldEvent {
+  type:
+    | "jump"
+    | "poke"
+    | "poke_hit"
+    | "stomp"
+    | "hurt"
+    | "enemy_down"
+    | "talk"
+    | "chapter_clear"
+    | "shoot";
+  actorId?: string;
+}
