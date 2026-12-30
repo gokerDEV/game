@@ -1,12 +1,25 @@
 /**
- * @goker/game/mcp — Zero-dependency JSON-RPC 2.0 MCP Server for Pokking
- * Character Packs (.pok.json) and POKSCRIPT v1 Story Scripts.
+ * @goker/game/mcp — Zero-dependency JSON-RPC 2.0 MCP Server for POKKING
+ * Character Packs (.pok.json / .pok.zip) and POKSCRIPT v1 Story Scripts.
  *
- * Works both over stdio (`bun run mcp`) and via reusable `handleMcpRequest`
- * for Next.js / Edge HTTP MCP endpoints.
+ * 9 Deterministic Tools:
+ *   1. get_pokking_specs
+ *   2. get_character_template
+ *   3. get_character_schema
+ *   4. validate_character
+ *   5. render_character
+ *   6. render_animation
+ *   7. export_character_pack
+ *   8. create_geometric_character
+ *   9. validate_story_script
  */
 
 import { parsePokScript } from "../director/script-parser";
+import { PUPPET_LAYER_ORDER } from "../puppet/rig";
+import {
+  CHARACTER_V1_JSON_SCHEMA,
+  getCharacterTemplate,
+} from "../puppet/schema";
 import {
   AI_CHARACTER_PROMPT_IMAGE,
   AI_CHARACTER_PROMPT_JSON,
@@ -14,7 +27,13 @@ import {
   PART_FRAME_LABELS,
   createGeometricPuppetSpec,
 } from "../puppet/svg-builder";
+import {
+  exportCharacterPackZipBytesServer,
+  renderAnimationSheetSvg,
+  renderPuppetToSvg,
+} from "../puppet/svg-render";
 import { validatePuppetSpec } from "../puppet/validator";
+import type { PuppetActivity, PuppetEmotion } from "../types";
 import { REALM_ORDER } from "../world/realms";
 
 export interface JsonRpcRequest {
@@ -31,7 +50,21 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string };
 }
 
-const CHARACTER_SPEC_DOC = `# Pokking Character Pack (.pok.json) Specification
+function bytesToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(bytes).toString("base64");
+  }
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
+const CHARACTER_SPEC_DOC = `# POKKING Character Pack (.pok.json / .pok.zip) Specification
+
+Canonical Z-Order (back to front): ${PUPPET_LAYER_ORDER.join(" -> ")}
+(Important: \`arm\` is drawn BEHIND \`torso\` so the far poking arm never creates a double-right-arm glitch.)
 
 ${AI_CHARACTER_PROMPT_JSON}
 
@@ -43,7 +76,7 @@ Canonical frame labels:
 ${JSON.stringify(PART_FRAME_LABELS, null, 2)}
 `;
 
-const SCRIPT_SPEC_DOC = `# Pokking POKSCRIPT v1 Specification
+const SCRIPT_SPEC_DOC = `# POKKING POKSCRIPT v1 Specification
 
 ${AI_STORY_SCRIPT_PROMPT}
 
@@ -54,19 +87,94 @@ const TOOLS = [
   {
     name: "get_pokking_specs",
     description:
-      "Return the complete Pokking .pok.json character pack spec, 8-frame part maps, and POKSCRIPT v1 story script syntax.",
+      "Return the complete POKKING .pok.json character pack spec, Z-order, 8-frame part maps, and POKSCRIPT v1 story script syntax.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "get_character_template",
+    description:
+      "Return a blank canonical character.json manifest with exact default sockets, layer order, frame labels, and 8-cell guide SVGs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string" },
+        name: { type: "string" },
+        format: { type: "string", enum: ["svg", "png"] },
+      },
+    },
+  },
+  {
+    name: "get_character_schema",
+    description:
+      "Return the machine-readable JSON Schema (Draft 2020-12) for POKKING character.json v1 manifests.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "validate_character",
     description:
-      "Validate a Pokking .pok.json character pack string or object and return actionable diagnostics.",
+      "Validate a POKKING .pok.json character pack string or object and return actionable diagnostics.",
     inputSchema: {
       type: "object",
       properties: {
         character: {
           description: "Raw JSON string or object matching PuppetSpec v1",
         },
+      },
+      required: ["character"],
+    },
+  },
+  {
+    name: "render_character",
+    description:
+      "Deterministically assemble and render a validated PuppetSpec into a standalone SVG preview using exact engine sockets and Z-order.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        character: { description: "Raw JSON string or PuppetSpec v1 object" },
+        activity: {
+          type: "string",
+          enum: ["idle", "walk", "jump", "crouch", "poke", "stunned"],
+        },
+        emotion: {
+          type: "string",
+          enum: [
+            "neutral",
+            "blink",
+            "talkHalf",
+            "talkWide",
+            "grin",
+            "surprised",
+            "angry",
+            "dizzy",
+          ],
+        },
+        propVisible: { type: "boolean" },
+        weaponId: { type: "string" },
+        showSockets: { type: "boolean" },
+      },
+      required: ["character"],
+    },
+  },
+  {
+    name: "render_animation",
+    description:
+      "Render a 6-panel animation continuity contact sheet SVG (IDLE | WALK | JUMP | CROUCH | POKE! | TALK) for a PuppetSpec.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        character: { description: "Raw JSON string or PuppetSpec v1 object" },
+      },
+      required: ["character"],
+    },
+  },
+  {
+    name: "export_character_pack",
+    description:
+      "Package a validated PuppetSpec into a ready-to-import base64 .pok.zip archive (character.json, sheets/*.svg, guides/*-guide.svg, preview.svg, AI-INSTRUCTIONS.md).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        character: { description: "Raw JSON string or PuppetSpec v1 object" },
       },
       required: ["character"],
     },
@@ -115,12 +223,17 @@ const TOOLS = [
 const RESOURCES = [
   {
     uri: "pokking://character-spec",
-    name: "Pokking Character Pack Spec (.pok.json)",
+    name: "POKKING Character Pack Spec (.pok.json)",
     mimeType: "text/markdown",
   },
   {
+    uri: "pokking://character-schema",
+    name: "POKKING Character v1 JSON Schema",
+    mimeType: "application/schema+json",
+  },
+  {
     uri: "pokking://script-spec",
-    name: "Pokking POKSCRIPT v1 Story Syntax",
+    name: "POKKING POKSCRIPT v1 Story Syntax",
     mimeType: "text/markdown",
   },
 ];
@@ -136,7 +249,7 @@ export async function handleMcpRequest(
       id,
       result: {
         protocolVersion: "2024-11-05",
-        serverInfo: { name: "@goker/game-mcp", version: "2.0.0" },
+        serverInfo: { name: "@goker/game-mcp", version: "2.1.0" },
         capabilities: { tools: {}, resources: {} },
       },
     };
@@ -158,6 +271,21 @@ export async function handleMcpRequest(
         id,
         result: {
           contents: [{ uri, mimeType: "text/markdown", text: CHARACTER_SPEC_DOC }],
+        },
+      };
+    }
+    if (uri === "pokking://character-schema") {
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          contents: [
+            {
+              uri,
+              mimeType: "application/schema+json",
+              text: JSON.stringify(CHARACTER_V1_JSON_SCHEMA, null, 2),
+            },
+          ],
         },
       };
     }
@@ -196,6 +324,36 @@ export async function handleMcpRequest(
       };
     }
 
+    if (name === "get_character_template") {
+      const tpl = getCharacterTemplate({
+        id: typeof args.id === "string" ? args.id : undefined,
+        name: typeof args.name === "string" ? args.name : undefined,
+        format: args.format === "png" ? "png" : "svg",
+      });
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(tpl, null, 2) }],
+        },
+      };
+    }
+
+    if (name === "get_character_schema") {
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(CHARACTER_V1_JSON_SCHEMA, null, 2),
+            },
+          ],
+        },
+      };
+    }
+
     if (name === "validate_character") {
       const res = validatePuppetSpec(args.character);
       return {
@@ -210,6 +368,93 @@ export async function handleMcpRequest(
                 res.ok
                   ? { ok: true, id: res.value?.id, name: res.value?.name }
                   : { ok: false, errors: res.errors },
+                null,
+                2,
+              ),
+            },
+          ],
+        },
+      };
+    }
+
+    if (name === "render_character") {
+      const res = validatePuppetSpec(args.character);
+      if (!res.ok || !res.value) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            isError: true,
+            content: [{ type: "text", text: JSON.stringify({ ok: false, errors: res.errors }) }],
+          },
+        };
+      }
+      const svg = renderPuppetToSvg(res.value, {
+        activity: (args.activity as PuppetActivity) ?? "idle",
+        emotion: (args.emotion as PuppetEmotion) ?? "neutral",
+        propVisible: Boolean(args.propVisible),
+        weaponId: typeof args.weaponId === "string" ? args.weaponId : undefined,
+        showSockets: Boolean(args.showSockets),
+        background: "#faf4e8",
+      });
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: svg }],
+        },
+      };
+    }
+
+    if (name === "render_animation") {
+      const res = validatePuppetSpec(args.character);
+      if (!res.ok || !res.value) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            isError: true,
+            content: [{ type: "text", text: JSON.stringify({ ok: false, errors: res.errors }) }],
+          },
+        };
+      }
+      const svg = renderAnimationSheetSvg(res.value);
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: svg }],
+        },
+      };
+    }
+
+    if (name === "export_character_pack") {
+      const res = validatePuppetSpec(args.character);
+      if (!res.ok || !res.value) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            isError: true,
+            content: [{ type: "text", text: JSON.stringify({ ok: false, errors: res.errors }) }],
+          },
+        };
+      }
+      const zipBytes = exportCharacterPackZipBytesServer(res.value);
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  ok: true,
+                  filename: `${res.value.id}.pok.zip`,
+                  byteLength: zipBytes.length,
+                  base64: bytesToBase64(zipBytes),
+                },
                 null,
                 2,
               ),
@@ -267,7 +512,9 @@ export async function handleMcpRequest(
           propAccent: "#38bdf8",
           outline: "#fff8eb",
           eye: "#18181b",
-          style: (args.style as "king" | "raider" | "boss" | "princess" | "pigeon") ?? "king",
+          style:
+            (args.style as "king" | "raider" | "boss" | "princess" | "pigeon") ??
+            "king",
         },
         { scale: typeof args.scale === "number" ? args.scale : 1 },
       );

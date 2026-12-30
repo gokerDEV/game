@@ -4,8 +4,11 @@
  * - Zero `setTimeout` array mutations (100% deterministic tick timers).
  * - Unified `PuppetRuntime` for Hero, Enemies, Bosses, and NPCs.
  * - Signature POKE combat (windup -> extend hitbox -> knockback + surprised face).
- * - Stompable obstacles (`eggs`) with chapter carryover -> extra enemies!
- * - Built-in Intro & Outro cutscene runner + Auto-Actor Cartoon Mode!
+ * - Hero & tactical enemy crouch/duck mechanics (dodge projectiles or force stomp).
+ * - Realm poke weapons carried by enemies, dropped on KO, and equipped by hero.
+ * - Stompable obstacles (`eggs`) with super-bounce jump boost, hidden +1 attempt eggs,
+ *   and chapter carryover -> extra enemies!
+ * - Smooth animated cinematic letterbox bars during dialogue & cutscenes!
  */
 
 import {
@@ -28,15 +31,19 @@ import type {
   PuppetRuntime,
   PuppetSpec,
   RealmTheme,
+  WeaponPickupRuntime,
   WorldEvent,
 } from "../types";
 import { REALMS } from "./realms";
-import { renderObstacle, renderStage } from "./stage";
+import { renderObstacle, renderStage, renderWeaponPickup } from "./stage";
+import { getWeaponById } from "./weapons";
 
 export const FIXED_FPS = 30;
 export const GRAVITY = 1.05;
 export const JUMP_VELOCITY = -16.5;
 export const MOVE_SPEED = 7.2;
+export const ATTEMPT_CLEAR_BONUS = 300;
+export const LETTERBOX_TARGET_HEIGHT = 56;
 
 export function createPuppetRuntime(params: {
   id: string;
@@ -49,6 +56,8 @@ export function createPuppetRuntime(params: {
   scale?: number;
   ammo?: number;
   propVisible?: boolean;
+  projectileKind?: ProjectileKind;
+  weaponId?: string;
 }): PuppetRuntime {
   const hp = params.hp ?? (params.role === "hero" ? 10 : 3);
   return {
@@ -73,11 +82,16 @@ export function createPuppetRuntime(params: {
     hurtTicks: 0,
     emotionTicks: 0,
     emoteTicks: 0,
+    crouchTicks: 0,
+    stompBoostTicks: 0,
     walkPhase: 0,
     idleTicks: 0,
     grounded: true,
     speech: null,
     propVisible: params.propVisible ?? false,
+    weaponId: params.weaponId,
+    projectileKind: params.projectileKind ?? "stone",
+    hitCounter: 0,
     ammo: params.ammo ?? 0,
     fireCooldown: 45,
     patrolOriginX: params.x,
@@ -105,6 +119,12 @@ export interface WorldOptions {
   difficulty?: Difficulty;
   carryoverEggs?: number;
   autoPlay?: boolean;
+  /** When true, realm loads in `"ready"` state waiting for explicit `world.start()`. */
+  startPaused?: boolean;
+  /** Optional realm poke tool already carried by hero from previous realm. */
+  initialWeaponId?: string;
+  /** Remaining attempts for end-of-realm bonus calculation. */
+  attemptsLeft?: number;
   onEvent?: (event: WorldEvent) => void;
 }
 
@@ -126,14 +146,18 @@ export class GameWorld {
   playingTicks = 0;
   timeLimitSec: number;
   remainingTimeSec: number;
+  attemptsLeft: number;
   boilFrame: 0 | 1 = 0;
   boilCounter = 0;
+  /** Smoothly animated top/bottom cinematic letterbox bar height in logical pixels. */
+  letterboxHeight = 0;
 
   hero: PuppetRuntime;
   enemies: PuppetRuntime[] = [];
   npcs: PuppetRuntime[] = [];
   obstacles: ObstacleRuntime[] = [];
   projectiles: ProjectileRuntime[] = [];
+  pickups: WeaponPickupRuntime[] = [];
   pops: FloatingPop[] = [];
 
   camera: CameraState = {
@@ -153,6 +177,7 @@ export class GameWorld {
   private executedBeats = new Set<number>();
   private popSeq = 0;
   private projSeq = 0;
+  private pickupSeq = 0;
 
   constructor(opts: WorldOptions) {
     this.chapter = opts.chapter;
@@ -163,6 +188,7 @@ export class GameWorld {
     this.height = opts.height;
     this.groundY = opts.height - 42;
     this.autoPlay = opts.autoPlay ?? false;
+    this.attemptsLeft = opts.attemptsLeft ?? 3;
     this.onEvent = opts.onEvent;
 
     // Base realistic speedrun par time per realm (~35-48s on Normal), scaled by difficulty
@@ -184,6 +210,7 @@ export class GameWorld {
       facing: dir,
       hp: 10,
       propVisible: opts.chapter.heroPropVisible ?? false,
+      weaponId: opts.initialWeaponId,
     });
 
     // Spawn obstacles along chapter direction
@@ -197,13 +224,15 @@ export class GameWorld {
         w: 48,
         h: 46,
         kind: o.kind ?? "egg",
+        hiddenBonus: o.hiddenBonus,
         frame: idx * 3,
         dying: false,
         dyingTicks: 0,
       };
     });
 
-    // Spawn enemies + boss
+    // Spawn enemies + boss (each enemy gets a single fixed projectile type!)
+    const defaultProjOrder: ProjectileKind[] = ["stone", "egg", "arrow"];
     this.enemies = opts.chapter.enemies.map((e, idx) => {
       const worldX =
         dir === 1 ? e.location : Math.max(160, opts.chapter.journey - e.location);
@@ -219,6 +248,10 @@ export class GameWorld {
         hp: e.hp ?? (isBoss ? 10 : 3),
         scale: e.scale ?? 1,
         ammo: e.ammo,
+        projectileKind:
+          e.projectileKind ??
+          defaultProjOrder[(opts.chapter.index + idx) % defaultProjOrder.length],
+        weaponId: e.weaponId,
       });
     });
 
@@ -237,6 +270,7 @@ export class GameWorld {
           facing: (dir * -1) as Facing,
           hp: 2,
           ammo: 1,
+          projectileKind: "egg",
         }),
       );
     }
@@ -257,15 +291,33 @@ export class GameWorld {
       );
     }
 
-    // Start in intro cutscene if beats exist, otherwise jump right into playing
-    if (opts.chapter.introBeats && opts.chapter.introBeats.length > 0) {
+    // Start in ready gate if requested; otherwise start intro cutscene or playing
+    if (opts.startPaused) {
+      this.phase = "ready";
+      this.phaseTicks = 0;
+    } else if (opts.chapter.introBeats && opts.chapter.introBeats.length > 0) {
       this.phase = "intro";
       this.phaseTicks = 0;
+      this.letterboxHeight = LETTERBOX_TARGET_HEIGHT;
     } else {
       this.phase = "playing";
     }
 
     this.snapCamera();
+  }
+
+  /**
+   * Releases the `"ready"` start gate so cutscenes and the countdown timer begin.
+   */
+  start(): void {
+    if (this.phase !== "ready") return;
+    this.phaseTicks = 0;
+    this.executedBeats.clear();
+    if (this.chapter.introBeats && this.chapter.introBeats.length > 0) {
+      this.phase = "intro";
+    } else {
+      this.phase = "playing";
+    }
   }
 
   getSpec(specId: string): PuppetSpec {
@@ -311,6 +363,7 @@ export class GameWorld {
       for (const n of this.npcs) n.y += dy;
       for (const o of this.obstacles) o.y += dy;
       for (const p of this.projectiles) p.y += dy;
+      for (const pk of this.pickups) pk.y += dy;
       for (const pop of this.pops) pop.y += dy;
     }
     this.snapCamera();
@@ -322,6 +375,13 @@ export class GameWorld {
   step(rawInput: InputState): void {
     this.tick++;
     this.phaseTicks++;
+
+    if (this.phase === "ready") {
+      // Gently breathe in place without starting timer or spawning attacks!
+      this.hero.idleTicks++;
+      this.updateLetterbox();
+      return;
+    }
 
     if (this.phase === "intro") {
       this.stepCutscene(this.chapter.introBeats ?? [], "playing");
@@ -337,6 +397,22 @@ export class GameWorld {
     for (const n of this.npcs) this.stepActorTimers(n);
     this.stepPops();
     this.updateCamera();
+    this.updateLetterbox();
+  }
+
+  private updateLetterbox(): void {
+    const anySpeaking =
+      (this.hero.speech !== null && this.hero.speech.remainingTicks > 0) ||
+      this.npcs.some((n) => n.speech !== null && n.speech.remainingTicks > 0) ||
+      this.enemies.some((e) => e.speech !== null && e.speech.remainingTicks > 0);
+    const target =
+      this.phase === "intro" || this.phase === "outro" || anySpeaking
+        ? LETTERBOX_TARGET_HEIGHT
+        : 0;
+    this.letterboxHeight += (target - this.letterboxHeight) * 0.14;
+    if (Math.abs(target - this.letterboxHeight) < 0.35) {
+      this.letterboxHeight = target;
+    }
   }
 
   private emit(ev: WorldEvent): void {
@@ -351,8 +427,8 @@ export class GameWorld {
       vy: -1.6,
       text,
       color,
-      remainingTicks: 24,
-      totalTicks: 24,
+      remainingTicks: 26,
+      totalTicks: 26,
     });
   }
 
@@ -370,6 +446,8 @@ export class GameWorld {
     if (actor.pokeCooldown > 0) actor.pokeCooldown--;
     if (actor.stunTicks > 0) actor.stunTicks--;
     if (actor.hurtTicks > 0) actor.hurtTicks--;
+    if (actor.crouchTicks > 0) actor.crouchTicks--;
+    if (actor.stompBoostTicks > 0) actor.stompBoostTicks--;
     if (actor.emotionTicks > 0) {
       actor.emotionTicks--;
       if (actor.emotionTicks === 0) actor.emotion = "neutral";
@@ -379,12 +457,7 @@ export class GameWorld {
       if (actor.emoteTicks === 0) actor.emote = "none";
     }
     if (actor.speech) {
-      if (!actor.speech.awaitingAudio) {
-        actor.speech.remainingTicks--;
-      } else {
-        // Safety fallback cap if audio hangs
-        actor.speech.remainingTicks--;
-      }
+      actor.speech.remainingTicks--;
       if (actor.speech.remainingTicks <= 0) actor.speech = null;
     }
   }
@@ -403,7 +476,6 @@ export class GameWorld {
       }
     });
 
-    // Apply gravity during sky-drop entries
     this.applyVerticalPhysics(this.hero);
     for (const npc of this.npcs) this.applyVerticalPhysics(npc);
 
@@ -522,7 +594,8 @@ export class GameWorld {
 
   /**
    * Built-in Auto-Actor controller for Cartoon / Watch Mode!
-   * Walks forward, leaps over approaching eggs, pokes enemies in reach, and clears chapters.
+   * Walks forward, leaps over approaching eggs, ducks/jumps projectiles, pokes standing
+   * enemies, stomps crouching enemies, and clears chapters.
    */
   private computeAutoActorInput(): InputState {
     const dir = this.chapter.direction;
@@ -531,9 +604,9 @@ export class GameWorld {
       right: dir === 1,
       jump: false,
       poke: false,
+      crouch: false,
     };
 
-    // Jump if an unbroken obstacle is 30..120px ahead
     for (const obs of this.obstacles) {
       if (obs.dying) continue;
       const ahead = (obs.x + obs.w / 2 - this.hero.x) * dir;
@@ -543,26 +616,36 @@ export class GameWorld {
       }
     }
 
-    // Jump over incoming projectiles
     for (const proj of this.projectiles) {
       const ahead = (proj.x - this.hero.x) * dir;
-      if (ahead > 20 && ahead < 95 && this.hero.grounded) {
-        input.jump = true;
+      if (ahead > 20 && ahead < 105 && this.hero.grounded) {
+        if (proj.y < this.hero.y - 72) {
+          input.crouch = true;
+          input.left = false;
+          input.right = false;
+        } else {
+          input.jump = true;
+        }
         break;
       }
     }
 
-    // Poke any enemy within poke reach
     const heroSpec = this.getSpec(this.hero.specId);
-    const reach = (heroSpec.pokeReach ?? 56) + 42;
+    const weapon = getWeaponById(this.hero.weaponId);
+    const reach = (heroSpec.pokeReach ?? 56) + (weapon?.bonusReach ?? 0) + 42;
     for (const enemy of this.enemies) {
       if (enemy.dying) continue;
       const ahead = (enemy.x - this.hero.x) * dir;
       if (ahead > 10 && ahead < reach) {
-        input.poke = true;
-        if (ahead < 72) {
-          input.left = false;
-          input.right = false;
+        if (enemy.crouchTicks > 0 && this.hero.grounded) {
+          // Stomp crouching enemies!
+          input.jump = true;
+        } else {
+          input.poke = true;
+          if (ahead < 72) {
+            input.left = false;
+            input.right = false;
+          }
         }
         break;
       }
@@ -572,15 +655,49 @@ export class GameWorld {
   }
 
   private triggerPoke(actor: PuppetRuntime): boolean {
-    if (actor.pokeCooldown > 0 || actor.stunTicks > 0 || actor.dying) {
+    if (
+      actor.pokeCooldown > 0 ||
+      actor.stunTicks > 0 ||
+      actor.dying ||
+      actor.activity === "crouch"
+    ) {
       return false;
     }
     actor.pokeTicks = actor.pokeDuration;
-    actor.pokeCooldown = actor.pokeDuration + 3;
+    actor.pokeCooldown = actor.pokeDuration + (actor.role === "hero" ? 3 : 20);
     actor.pokeHitLanded = false;
     actor.activity = "poke";
     this.emit({ type: "poke", actorId: actor.id });
     return true;
+  }
+
+  private defeatEnemy(enemy: PuppetRuntime, label?: string): void {
+    enemy.dying = true;
+    enemy.dyingTicks = 14;
+    enemy.crouchTicks = 0;
+    enemy.emotion = "dizzy";
+    enemy.emotionTicks = 20;
+    this.score += enemy.role === "boss" ? 1000 : 250;
+    this.spawnPop(
+      enemy.x,
+      enemy.y - 135,
+      label ?? (enemy.role === "boss" ? "KO!" : "POKED!"),
+      "#ef4444",
+    );
+    this.emit({ type: "enemy_down", actorId: enemy.id });
+
+    // Drop enemy's equipped realm poke tool for hero to pick up!
+    if (enemy.weaponId) {
+      this.pickups.push({
+        id: `pickup-${++this.pickupSeq}`,
+        weaponId: enemy.weaponId,
+        x: enemy.x,
+        y: this.groundY - 26,
+        vy: -7.5,
+        bobTick: 0,
+      });
+      enemy.weaponId = undefined;
+    }
   }
 
   private applyHeroHurt(label: string, stunTicks: number): void {
@@ -607,6 +724,7 @@ export class GameWorld {
   private stepPlaying(input: InputState): void {
     const hero = this.hero;
     const heroSpec = this.getSpec(hero.specId);
+    const heroWeapon = getWeaponById(hero.weaponId);
 
     // 0. Real countdown timer (speed matters; running out of time fails the realm!)
     this.playingTicks++;
@@ -625,14 +743,23 @@ export class GameWorld {
       return;
     }
 
-    // 1. Hero horizontal movement + boiling sky flip
+    // 1. Hero crouch (`ArrowDown` / `S`) vs horizontal movement
+    const wantsCrouch =
+      Boolean(input.crouch) &&
+      hero.grounded &&
+      hero.stunTicks === 0 &&
+      !hero.dying &&
+      hero.pokeTicks === 0;
+
     let moveDir = 0;
-    if (hero.stunTicks === 0 && !hero.dying) {
+    if (!wantsCrouch && hero.stunTicks === 0 && !hero.dying) {
       if (input.right && !input.left) moveDir = 1;
       else if (input.left && !input.right) moveDir = -1;
     }
 
-    if (moveDir !== 0) {
+    if (wantsCrouch) {
+      hero.activity = "crouch";
+    } else if (moveDir !== 0) {
       hero.facing = moveDir as Facing;
       hero.x += moveDir * MOVE_SPEED;
       hero.walkPhase += 0.42;
@@ -660,71 +787,102 @@ export class GameWorld {
       );
     } else {
       const maxRight = this.chapter.journey - minBackProgress;
-      hero.x = Math.max(0, Math.min(Math.min(this.chapter.journey - 40, maxRight), hero.x));
+      hero.x = Math.max(
+        0,
+        Math.min(Math.min(this.chapter.journey - 40, maxRight), hero.x),
+      );
     }
 
-    // 2. Hero jump
-    if (input.jump && hero.grounded && hero.stunTicks === 0) {
-      hero.vy = JUMP_VELOCITY;
-      hero.grounded = false;
-      hero.activity = "jump";
-      this.emit({ type: "jump", actorId: hero.id });
+    // 2. Hero jump (including post-stomp super-bounce boost!)
+    if (input.jump && hero.stunTicks === 0) {
+      if (hero.stompBoostTicks > 0 && hero.vy < 0) {
+        hero.vy = -20.5;
+        hero.stompBoostTicks = 0;
+        this.spawnPop(hero.x, hero.y - 90, "BOING!", "#38bdf8");
+        this.emit({ type: "jump", actorId: hero.id });
+      } else if (hero.grounded) {
+        hero.vy = JUMP_VELOCITY;
+        hero.grounded = false;
+        hero.activity = "jump";
+        this.emit({ type: "jump", actorId: hero.id });
+      }
     }
 
     // 3. Hero POKE
-    if (input.poke) {
+    if (input.poke && !wantsCrouch) {
       this.triggerPoke(hero);
     }
 
     // 4. Vertical physics
     this.applyVerticalPhysics(hero);
 
-    // 5. Active POKE hitbox resolution
+    // Effective collider height shrinks cleanly while crouching so projectiles fly overhead!
+    const hHalfW = (heroSpec.collider.width * hero.scale) / 2;
+    const fullHeroHeight = heroSpec.collider.height * hero.scale;
+    const hHeight =
+      hero.activity === "crouch" ? fullHeroHeight * 0.56 : fullHeroHeight;
+
+    // 5. Active Hero POKE hitbox resolution (with weapon damage + reach + enemy crouch dodge!)
     const heroPose = resolvePuppetPose(hero, heroSpec);
     if (heroPose.pokeActive && !hero.pokeHitLanded) {
-      const reach = (heroSpec.pokeReach ?? 56) * hero.scale;
-      const halfW = (heroSpec.collider.width * hero.scale) / 2;
+      const reach =
+        ((heroSpec.pokeReach ?? 56) + (heroWeapon?.bonusReach ?? 0)) * hero.scale;
+      const damage = 1 + (heroWeapon?.bonusDamage ?? 0);
       const pokeMinX =
-        hero.facing === 1 ? hero.x + halfW - 10 : hero.x - halfW - reach;
+        hero.facing === 1 ? hero.x + hHalfW - 10 : hero.x - hHalfW - reach;
       const pokeMaxX =
-        hero.facing === 1 ? hero.x + halfW + reach : hero.x - halfW + 10;
+        hero.facing === 1 ? hero.x + hHalfW + reach : hero.x - hHalfW + 10;
 
       for (const enemy of this.enemies) {
         if (enemy.dying) continue;
         const eSpec = this.getSpec(enemy.specId);
-        const eHalfW = (eSpec.collider.width * (eSpec.scale ?? 1) * enemy.scale) / 2;
-        const overlapsX = enemy.x + eHalfW >= pokeMinX && enemy.x - eHalfW <= pokeMaxX;
+        const eHalfW =
+          (eSpec.collider.width * (eSpec.scale ?? 1) * enemy.scale) / 2;
+        const overlapsX =
+          enemy.x + eHalfW >= pokeMinX && enemy.x - eHalfW <= pokeMaxX;
         const overlapsY = Math.abs(enemy.y - hero.y) < 95;
 
         if (overlapsX && overlapsY) {
           hero.pokeHitLanded = true;
-          enemy.hp = Math.max(0, enemy.hp - 1);
+
+          // Tactical enemy crouch dodges straight horizontal poke!
+          if (enemy.crouchTicks > 0 && enemy.grounded) {
+            this.spawnPop(enemy.x, enemy.y - 88, "DUCKED!", "#a78bfa");
+            this.emit({ type: "poke", actorId: enemy.id });
+            break;
+          }
+
+          enemy.hp = Math.max(0, enemy.hp - damage);
+          enemy.hitCounter++;
           enemy.hurtTicks = 12;
           enemy.emotion = "surprised";
           enemy.emotionTicks = 22;
-          // Comedic knockback + tiny hop!
           enemy.x += hero.facing * (enemy.role === "boss" ? 36 : 64);
           enemy.vy = -5.5;
           enemy.grounded = false;
-          this.score += 100;
+          this.score += 100 * damage;
           this.camera.shakeTicks = 6;
           this.camera.shakeIntensity = 4;
-          this.spawnPop(enemy.x, enemy.y - 115, "POKE!", "#fbbf24");
+          this.spawnPop(
+            enemy.x,
+            enemy.y - 115,
+            damage > 1 ? `POKE x${damage}!` : "POKE!",
+            "#fbbf24",
+          );
           this.emit({ type: "poke_hit", actorId: enemy.id });
 
           if (enemy.hp <= 0) {
-            enemy.dying = true;
-            enemy.dyingTicks = 14;
-            enemy.emotion = "dizzy";
-            enemy.emotionTicks = 20;
-            this.score += enemy.role === "boss" ? 1000 : 250;
-            this.spawnPop(
-              enemy.x,
-              enemy.y - 135,
-              enemy.role === "boss" ? "KO!" : "POKED!",
-              "#ef4444",
-            );
-            this.emit({ type: "enemy_down", actorId: enemy.id });
+            this.defeatEnemy(enemy);
+          } else {
+            // Deterministic tactical crouch dodge after taking poke hits!
+            const shouldDuck =
+              enemy.role === "boss"
+                ? enemy.hitCounter % 3 === 0
+                : enemy.hitCounter % 2 === 1;
+            if (shouldDuck) {
+              enemy.crouchTicks = 44;
+              enemy.activity = "crouch";
+            }
           }
           break;
         }
@@ -732,7 +890,11 @@ export class GameWorld {
 
       // Bonus: poke can also deflect incoming enemy projectiles!
       for (const proj of this.projectiles) {
-        if (proj.x >= pokeMinX && proj.x <= pokeMaxX && Math.abs(proj.y - (hero.y - 68)) < 48) {
+        if (
+          proj.x >= pokeMinX &&
+          proj.x <= pokeMaxX &&
+          Math.abs(proj.y - (hero.y - 68)) < 48
+        ) {
           proj.remainingRange = 0;
           this.spawnPop(proj.x, proj.y - 12, "PING!", "#38bdf8");
           this.emit({ type: "poke_hit" });
@@ -740,9 +902,7 @@ export class GameWorld {
       }
     }
 
-    // 6. Obstacles (Eggs) — stomp from top bounces, front collision stuns!
-    const hHalfW = (heroSpec.collider.width * hero.scale) / 2;
-    const hHeight = heroSpec.collider.height * hero.scale;
+    // 6. Obstacles (Eggs) — stomp from top bounces (+ jump super-boost + hidden +1 attempt!)
     for (const obs of this.obstacles) {
       if (obs.dying) {
         obs.dyingTicks--;
@@ -756,13 +916,26 @@ export class GameWorld {
       if (overlapX && overlapY) {
         const stomping = hero.vy > 0 && hero.y - hero.vy <= obs.y + 18;
         if (stomping) {
-          hero.vy = -13.5;
+          const superJump = Boolean(input.jump);
+          hero.vy = superJump ? -20.5 : -14.8;
+          hero.stompBoostTicks = superJump ? 0 : 6;
           hero.grounded = false;
           obs.dying = true;
           obs.dyingTicks = 12;
           this.score += 50;
-          this.spawnPop(obs.x + obs.w / 2, obs.y - 10, "CRACK!", "#38bdf8");
-          this.emit({ type: "stomp" });
+          if (obs.hiddenBonus === "attempt") {
+            this.attemptsLeft++;
+            this.spawnPop(obs.x + obs.w / 2, obs.y - 16, "+1 LIFE!", "#34d399");
+            this.emit({ type: "extra_attempt" });
+          } else {
+            this.spawnPop(
+              obs.x + obs.w / 2,
+              obs.y - 10,
+              superJump ? "BOING!" : "CRACK!",
+              "#38bdf8",
+            );
+            this.emit({ type: "stomp" });
+          }
         } else if (hero.stunTicks === 0) {
           obs.dying = true;
           obs.dyingTicks = 12;
@@ -773,36 +946,112 @@ export class GameWorld {
     }
     this.obstacles = this.obstacles.filter((o) => !o.dying || o.dyingTicks > 0);
 
-    // 7. Enemies AI + collisions
+    // 7. Dropped Realm Weapon Pickups
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      pk.bobTick++;
+      if (pk.y < this.groundY - 26 || pk.vy < 0) {
+        pk.y += pk.vy;
+        pk.vy += GRAVITY * 0.6;
+        if (pk.y >= this.groundY - 26) {
+          pk.y = this.groundY - 26;
+          pk.vy = 0;
+        }
+      }
+      if (Math.abs(hero.x - pk.x) < hHalfW + 26 && Math.abs(hero.y - this.groundY) < 70) {
+        const wSpec = getWeaponById(pk.weaponId);
+        hero.weaponId = pk.weaponId;
+        this.pickups.splice(i, 1);
+        this.spawnPop(
+          hero.x,
+          hero.y - 135,
+          wSpec ? `${wSpec.name} +${wSpec.bonusDamage} DMG` : "TOOL EQUIPPED!",
+          "#fbbf24",
+        );
+        this.emit({ type: "pickup", actorId: hero.id, weaponId: pk.weaponId });
+      }
+    }
+
+    // 8. Enemies AI + Active Pursuit POKE + Stomp-on-Crouch + Single-Type Projectiles
     for (const enemy of this.enemies) {
       if (enemy.dying) {
         enemy.dyingTicks--;
         continue;
       }
       this.applyVerticalPhysics(enemy);
+      const eSpec = this.getSpec(enemy.specId);
+      const eWeapon = getWeaponById(enemy.weaponId);
+      const eScale = (eSpec.scale ?? 1) * enemy.scale;
+      const eHalfW = (eSpec.collider.width * eScale) / 2;
+      const eFullH = eSpec.collider.height * eScale;
+      const eHeight = enemy.crouchTicks > 0 ? eFullH * 0.56 : eFullH;
+
       const distToHero = hero.x - enemy.x;
       const absDist = Math.abs(distToHero);
 
       // Face toward hero when near
-      if (absDist < this.width * 0.75) {
+      if (absDist < this.width * 0.85) {
         enemy.facing = distToHero >= 0 ? 1 : -1;
       }
 
-      // Walk slowly toward hero when on screen & not hurt
-      if (absDist < this.width * 0.7 && absDist > 76 && enemy.hurtTicks === 0) {
-        const spd = enemy.role === "boss" ? 1.8 : 2.1;
+      // Crouching enemy holds guard; standing enemy pursues and actively POKES when close!
+      if (enemy.crouchTicks > 0 && enemy.grounded) {
+        enemy.activity = "crouch";
+      } else if (
+        absDist < this.width * 0.78 &&
+        absDist > 54 &&
+        enemy.hurtTicks === 0 &&
+        enemy.pokeTicks === 0
+      ) {
+        const spd = enemy.role === "boss" ? 2.1 : 2.5;
         enemy.x += enemy.facing * spd;
-        enemy.walkPhase += 0.25;
+        enemy.walkPhase += 0.28;
         enemy.activity = "walk";
-      } else {
+      } else if (enemy.pokeTicks === 0) {
         enemy.activity = "idle";
       }
 
-      // Throw parabolic projectile (stone, arrow, or lobbed egg — real gravity arc!)
+      // Enemy active POKE when catching hero (from front OR behind!)
+      const enemyPokeReach =
+        ((eSpec.pokeReach ?? 52) + (eWeapon?.bonusReach ?? 0)) * enemy.scale;
+      if (
+        enemy.crouchTicks === 0 &&
+        enemy.hurtTicks === 0 &&
+        absDist <= eHalfW + hHalfW + enemyPokeReach * 0.65 &&
+        Math.abs(hero.y - enemy.y) < 75
+      ) {
+        this.triggerPoke(enemy);
+      }
+
+      // Resolve enemy active POKE hitbox against hero!
+      const enemyPose = resolvePuppetPose(enemy, eSpec);
+      if (enemyPose.pokeActive && !enemy.pokeHitLanded && hero.stunTicks === 0) {
+        const ePokeMinX =
+          enemy.facing === 1
+            ? enemy.x + eHalfW - 14
+            : enemy.x - eHalfW - enemyPokeReach;
+        const ePokeMaxX =
+          enemy.facing === 1
+            ? enemy.x + eHalfW + enemyPokeReach
+            : enemy.x - eHalfW + 14;
+        const hitX = hero.x + hHalfW >= ePokeMinX && hero.x - hHalfW <= ePokeMaxX;
+        const hitY = hero.y >= enemy.y - eFullH && hero.y - hHeight <= enemy.y;
+        if (hitX && hitY) {
+          enemy.pokeHitLanded = true;
+          hero.vy = -7.5;
+          hero.grounded = false;
+          hero.x += enemy.facing * 42;
+          this.applyHeroHurt("POKED!", 28);
+          if (this.phase === "failed") return;
+        }
+      }
+
+      // Throw enemy's single fixed projectile kind (stone / egg travel further!)
       if (enemy.fireCooldown > 0) enemy.fireCooldown--;
       if (
-        absDist < this.width * 0.65 &&
-        absDist > 110 &&
+        enemy.crouchTicks === 0 &&
+        absDist < this.width * 0.72 &&
+        absDist > 120 &&
         enemy.ammo > 0 &&
         enemy.fireCooldown === 0 &&
         enemy.hurtTicks === 0
@@ -810,23 +1059,25 @@ export class GameWorld {
         enemy.ammo--;
         enemy.fireCooldown = enemy.role === "boss" ? 50 : 75;
         enemy.pokeTicks = 10;
-        const kinds: ProjectileKind[] = ["stone", "arrow", "egg"];
-        const kind = kinds[(this.chapter.index + this.projSeq) % kinds.length];
-        const vx = enemy.facing * (kind === "arrow" ? 9.5 : 6.8);
-        const vy = kind === "arrow" ? -5.8 : -10.4;
-        const gravity = kind === "arrow" ? 0.24 : 0.48;
+        const kind = enemy.projectileKind;
+        const vx =
+          enemy.facing *
+          (kind === "arrow" ? 11.2 : kind === "stone" ? 8.8 : 8.2);
+        const vy = kind === "arrow" ? -4.0 : kind === "stone" ? -11.6 : -12.4;
+        const gravity =
+          kind === "arrow" ? 0.16 : kind === "stone" ? 0.42 : 0.38;
         this.projectiles.push({
           id: `proj-${++this.projSeq}`,
           ownerId: enemy.id,
           kind,
           x: enemy.x + enemy.facing * 42,
-          y: enemy.y - 82,
+          y: enemy.y - 84,
           vx,
           vy,
           gravity,
           w: kind === "arrow" ? 20 : 14,
           h: kind === "arrow" ? 6 : 14,
-          remainingRange: 720,
+          remainingRange: 1050,
           color:
             kind === "egg"
               ? "#00a2e8"
@@ -838,23 +1089,45 @@ export class GameWorld {
         this.emit({ type: "shoot", actorId: enemy.id });
       }
 
-      // Body collision with hero
-      const eSpec = this.getSpec(enemy.specId);
-      const eHalfW = (eSpec.collider.width * (eSpec.scale ?? 1) * enemy.scale) / 2;
-      const collideX = Math.abs(hero.x - enemy.x) < hHalfW + eHalfW - 18;
-      const collideY = Math.abs(hero.y - enemy.y) < 88;
-      if (collideX && collideY && hero.stunTicks === 0 && enemy.hurtTicks === 0) {
-        hero.vy = -8;
-        hero.grounded = false;
-        hero.x -= enemy.facing * -24;
-        enemy.x += (hero.x < enemy.x ? 1 : -1) * 70;
-        this.applyHeroHurt("BONK!", 32);
-        if (this.phase === "failed") return;
+      // Stomp-on-head (especially lethal against crouching enemies!) vs body collision
+      const collideX = Math.abs(hero.x - enemy.x) < hHalfW + eHalfW - 16;
+      const enemyTopY = enemy.y - eHeight;
+      const collideY = hero.y > enemyTopY && hero.y - hHeight < enemy.y;
+      if (collideX && collideY && enemy.hurtTicks === 0) {
+        const heroStomping =
+          hero.vy > 0 && hero.y - hero.vy <= enemyTopY + 28;
+        if (heroStomping) {
+          const stompDmg =
+            (enemy.crouchTicks > 0 ? 3 : 1) + (heroWeapon?.bonusDamage ?? 0);
+          hero.vy = input.jump ? -19 : -15.2;
+          hero.grounded = false;
+          enemy.hp = Math.max(0, enemy.hp - stompDmg);
+          enemy.hurtTicks = 14;
+          enemy.crouchTicks = 0;
+          enemy.emotion = "dizzy";
+          enemy.emotionTicks = 26;
+          this.score += 150;
+          this.camera.shakeTicks = 6;
+          this.camera.shakeIntensity = 4;
+          if (enemy.hp <= 0) {
+            this.defeatEnemy(enemy, "CRUSH!");
+          } else {
+            this.spawnPop(enemy.x, enemyTopY - 12, "STOMP!", "#38bdf8");
+            this.emit({ type: "stomp", actorId: enemy.id });
+          }
+        } else if (hero.stunTicks === 0) {
+          hero.vy = -8;
+          hero.grounded = false;
+          hero.x += hero.x < enemy.x ? -32 : 32;
+          enemy.x += hero.x < enemy.x ? 56 : -56;
+          this.applyHeroHurt("BONK!", 32);
+          if (this.phase === "failed") return;
+        }
       }
     }
     this.enemies = this.enemies.filter((e) => !e.dying || e.dyingTicks > 0);
 
-    // 8. Parabolic Gravity Projectiles (stones, arrows, lobbed eggs)
+    // 9. Parabolic Gravity Projectiles (stones, arrows, lobbed eggs — crouch ducks under high ones!)
     for (const proj of this.projectiles) {
       proj.x += proj.vx;
       proj.y += proj.vy;
@@ -862,7 +1135,6 @@ export class GameWorld {
       proj.rotation = Math.atan2(proj.vy, proj.vx);
       proj.remainingRange -= Math.abs(proj.vx);
 
-      // Hit ground -> remove cleanly
       if (proj.y >= this.groundY - 4) {
         proj.remainingRange = 0;
         continue;
@@ -882,17 +1154,25 @@ export class GameWorld {
     }
     this.projectiles = this.projectiles.filter((p) => p.remainingRange > 0);
 
-    // 9. Check chapter finish (reached goal flag AND boss defeated if boss exists)
+    // 10. Check chapter finish (reached goal flag AND boss defeated if boss exists)
     const aliveBoss = this.enemies.some((e) => e.role === "boss" && !e.dying);
     const reachedGoal = this.getProgress() >= this.chapter.journey - 48;
 
     if (reachedGoal && !aliveBoss) {
       this.unbrokenCarryover = this.obstacles.filter((o) => !o.dying).length;
-      // Time-based speed bonus rewards fast clears!
       const timeBonus = Math.round(this.remainingTimeSec * 40);
-      this.score += timeBonus;
+      const attemptBonus = Math.max(0, this.attemptsLeft) * ATTEMPT_CLEAR_BONUS;
+      this.score += timeBonus + attemptBonus;
       if (timeBonus > 0) {
         this.spawnPop(hero.x, hero.y - 140, `TIME +${timeBonus}`, "#34d399");
+      }
+      if (attemptBonus > 0) {
+        this.spawnPop(
+          hero.x,
+          hero.y - 168,
+          `LIVES +${attemptBonus}`,
+          "#fbbf24",
+        );
       }
       this.hero.activity = "idle";
       if (this.chapter.outroBeats && this.chapter.outroBeats.length > 0) {
@@ -920,7 +1200,8 @@ export class GameWorld {
   }
 
   private snapCamera(): void {
-    const target = this.hero.x - this.width * (this.chapter.direction === 1 ? 0.36 : 0.64);
+    const target =
+      this.hero.x - this.width * (this.chapter.direction === 1 ? 0.36 : 0.64);
     this.camera.x = Math.max(
       -80,
       Math.min(this.chapter.journey - this.width + 120, target),
@@ -944,11 +1225,11 @@ export class GameWorld {
   render(ctx: CanvasRenderingContext2D, getImage: ImageLookup): void {
     const shakeX =
       this.camera.shakeTicks > 0
-        ? (Math.sin(this.tick * 2.7) * this.camera.shakeIntensity)
+        ? Math.sin(this.tick * 2.7) * this.camera.shakeIntensity
         : 0;
     const shakeY =
       this.camera.shakeTicks > 0
-        ? (Math.cos(this.tick * 3.3) * this.camera.shakeIntensity * 0.6)
+        ? Math.cos(this.tick * 3.3) * this.camera.shakeIntensity * 0.6
         : 0;
 
     ctx.save();
@@ -978,16 +1259,33 @@ export class GameWorld {
         obs.h,
         obs.frame,
         obs.dying,
+        obs.hiddenBonus,
       );
     }
 
-    // 3. Goal NPCs
+    // 3. Dropped realm weapon pickups
+    for (const pk of this.pickups) {
+      const wSpec = getWeaponById(pk.weaponId);
+      if (!wSpec) continue;
+      renderWeaponPickup(
+        ctx,
+        pk.x - this.camera.x,
+        pk.y,
+        pk.bobTick,
+        wSpec.name,
+        wSpec.bonusDamage,
+        wSpec.color,
+        getImage(wSpec.src),
+      );
+    }
+
+    // 4. Goal NPCs
     for (const npc of this.npcs) {
       const screenActor: PuppetRuntime = { ...npc, x: npc.x - this.camera.x };
       renderPuppet(ctx, screenActor, this.getSpec(npc.specId), getImage);
     }
 
-    // 4. Enemies (with tiny HP bar above boss/damaged enemy)
+    // 5. Enemies (with tiny HP bar above boss/damaged enemy)
     for (const enemy of this.enemies) {
       const sx = enemy.x - this.camera.x;
       if (sx < -140 || sx > this.width + 140) continue;
@@ -995,7 +1293,10 @@ export class GameWorld {
       renderPuppet(ctx, { ...enemy, x: sx }, spec, getImage);
       if (enemy.hp < enemy.maxHp || enemy.role === "boss") {
         const bw = enemy.role === "boss" ? 72 : 44;
-        const barY = enemy.y - spec.collider.height * (spec.scale ?? 1) * enemy.scale - 14;
+        const barY =
+          enemy.y -
+          spec.collider.height * (spec.scale ?? 1) * enemy.scale -
+          14;
         ctx.fillStyle = "rgba(24,24,27,0.75)";
         ctx.fillRect(sx - bw / 2, barY, bw, 6);
         ctx.fillStyle = enemy.role === "boss" ? "#f59e0b" : "#ef4444";
@@ -1008,7 +1309,7 @@ export class GameWorld {
       }
     }
 
-    // 5. Thrown Parabolic Projectiles (geometric stones, arrows, eggs)
+    // 6. Thrown Parabolic Projectiles (geometric stones, arrows, eggs)
     for (const proj of this.projectiles) {
       const sx = proj.x - this.camera.x;
       ctx.save();
@@ -1017,7 +1318,6 @@ export class GameWorld {
       ctx.strokeStyle = "#18181b";
       ctx.lineWidth = 2;
       if (proj.kind === "arrow") {
-        // Shaft + triangular arrowhead + fletching
         ctx.fillStyle = "#fff8eb";
         ctx.fillRect(-12, -2, 20, 4);
         ctx.fillStyle = proj.color;
@@ -1035,7 +1335,6 @@ export class GameWorld {
         ctx.fill();
         ctx.stroke();
       } else {
-        // Angular geometric thrown stone
         ctx.fillStyle = proj.color;
         ctx.beginPath();
         ctx.moveTo(-7, -3);
@@ -1050,7 +1349,7 @@ export class GameWorld {
       ctx.restore();
     }
 
-    // 6. Hero Puppet
+    // 7. Hero Puppet
     renderPuppet(
       ctx,
       { ...this.hero, x: this.hero.x - this.camera.x },
@@ -1058,7 +1357,7 @@ export class GameWorld {
       getImage,
     );
 
-    // 7. Comic floating pops ("POKE!", "CRACK!", "KO!")
+    // 8. Comic floating pops ("POKE!", "CRACK!", "BOING!", "DUCKED!", "+1 LIFE!")
     for (const pop of this.pops) {
       const alpha = Math.min(1, pop.remainingTicks / 10);
       ctx.save();
@@ -1073,11 +1372,12 @@ export class GameWorld {
       ctx.restore();
     }
 
-    // 8. Subtle cutscene letterbox bars during Intro / Outro beats!
-    if (this.phase === "intro" || this.phase === "outro") {
+    // 9. Smoothly animated cinematic letterbox bars during dialogue & cutscenes!
+    if (this.letterboxHeight > 0.5) {
+      const barH = Math.round(this.letterboxHeight);
       ctx.fillStyle = "#111113";
-      ctx.fillRect(0, 0, this.width, 28);
-      ctx.fillRect(0, this.height - 28, this.width, 28);
+      ctx.fillRect(0, 0, this.width, barH);
+      ctx.fillRect(0, this.height - barH, this.width, barH);
     }
 
     ctx.restore();

@@ -1,6 +1,6 @@
 /**
  * @goker/game — Core strict type definitions for modular 2D puppets,
- * bidirectional side-scrolling worlds, POKSCRIPT story beats, and WebM export.
+ * bidirectional side-scrolling worlds, weapons, POKSCRIPT story beats, and WebM export.
  */
 
 export type PartSlot = "head" | "torso" | "legs" | "arm" | "prop";
@@ -25,7 +25,13 @@ export type PuppetEmotion =
 
 export type PuppetEmote = "none" | "point" | "wave" | "hurt" | "cheer";
 
-export type PuppetActivity = "idle" | "walk" | "jump" | "poke" | "stunned";
+export type PuppetActivity =
+  | "idle"
+  | "walk"
+  | "jump"
+  | "crouch"
+  | "poke"
+  | "stunned";
 
 export interface Point2D {
   x: number;
@@ -60,7 +66,7 @@ export interface PuppetSockets {
   neck: Point2D;
   shoulder: Point2D;
   hip: Point2D;
-  /** Hand anchor inside the `arm` frame coordinates for mounting `prop`. */
+  /** Hand anchor inside the `arm` frame coordinates for mounting `prop` or equipped weapon. */
   hand: Point2D;
 }
 
@@ -74,7 +80,7 @@ export interface PuppetSpec {
   name: string;
   author?: string;
   description?: string;
-  /** Overall scale multiplier (e.g. 1.0 for Hero/Enemy, 1.35 for Boss). */
+  /** Overall scale multiplier (e.g. 1.0 for Hero/Enemy, 1.32 for Boss). */
   scale?: number;
   /** Bounding box dimensions in logical pixels (measured from feet center). */
   collider: {
@@ -91,6 +97,32 @@ export interface PuppetSpec {
     arm: PartModuleSpec;
     prop?: PartModuleSpec;
   };
+}
+
+/**
+ * Realm tool / poke weapon wielded by enemies and dropped for the hero to pick up.
+ */
+export interface WeaponSpec {
+  id: string;
+  name: string;
+  realmId: string;
+  bonusDamage: number;
+  bonusReach: number;
+  color: string;
+  accent: string;
+  src: string;
+  frameWidth: number;
+  frameHeight: number;
+  pivot: Point2D;
+}
+
+export interface WeaponPickupRuntime {
+  id: string;
+  weaponId: string;
+  x: number;
+  y: number;
+  vy: number;
+  bobTick: number;
 }
 
 /** Runtime state of any Puppet actor (Hero, Enemy, Boss, or Cutscene Cast). */
@@ -121,8 +153,12 @@ export interface PuppetRuntime {
   hurtTicks: number;
   /** Remaining emotion override ticks (0 = return to neutral). */
   emotionTicks: number;
-  /** Remaining emote override ticks. */
+  /** Remaining emote override ticks (0 = return to none). */
   emoteTicks: number;
+  /** Remaining tactical crouch ticks (used by enemies dodging horizontal pokes). */
+  crouchTicks: number;
+  /** Short window after egg stomp where pressing Jump triggers a super-bounce. */
+  stompBoostTicks: number;
   /** Walk cycle phase counter (advances while moving on ground). */
   walkPhase: number;
   /** Idle tick counter (drives subtle breathing & blinking). */
@@ -137,8 +173,14 @@ export interface PuppetRuntime {
     audioUrl?: string;
     awaitingAudio?: boolean;
   } | null;
-  /** Whether currently equipped with a prop (e.g. Sacred Scepter). */
+  /** Whether currently equipped with the character's default prop (e.g. Sacred Scepter). */
   propVisible: boolean;
+  /** Equipped realm poke tool / weapon ID (adds bonus damage & reach). */
+  weaponId?: string;
+  /** Single fixed projectile type thrown by this enemy. */
+  projectileKind: ProjectileKind;
+  /** Deterministic hit counter (used for enemy tactical crouch dodging). */
+  hitCounter: number;
   /** Enemy-specific AI metadata. */
   ammo: number;
   fireCooldown: number;
@@ -176,6 +218,8 @@ export interface ObstacleSpawnSpec {
   id?: string;
   location: number;
   kind?: "egg" | "crate" | "spike";
+  /** Optional hidden reward revealed when stomped cleanly. */
+  hiddenBonus?: "attempt";
 }
 
 export interface EnemySpawnSpec {
@@ -186,6 +230,10 @@ export interface EnemySpawnSpec {
   hp?: number;
   isBoss?: boolean;
   scale?: number;
+  /** Fixed single projectile type thrown by this enemy. */
+  projectileKind?: ProjectileKind;
+  /** Optional realm tool wielded and dropped upon defeat. */
+  weaponId?: string;
 }
 
 export interface BeatCommand {
@@ -279,6 +327,7 @@ export interface InputState {
   right: boolean;
   jump: boolean;
   poke: boolean;
+  crouch?: boolean;
 }
 
 export interface ObstacleRuntime {
@@ -288,6 +337,7 @@ export interface ObstacleRuntime {
   w: number;
   h: number;
   kind: "egg" | "crate" | "spike";
+  hiddenBonus?: "attempt";
   frame: number;
   dying: boolean;
   dyingTicks: number;
@@ -329,6 +379,7 @@ export interface CameraState {
 }
 
 export type GamePhase =
+  | "ready"
   | "intro"
   | "playing"
   | "outro"
@@ -347,8 +398,11 @@ export interface WorldEvent {
     | "talk"
     | "chapter_clear"
     | "chapter_fail"
-    | "shoot";
+    | "shoot"
+    | "pickup"
+    | "extra_attempt";
   actorId?: string;
+  weaponId?: string;
   audioUrl?: string;
   onAudioLoadedDurationSec?: (durationSec: number) => void;
   onAudioEnded?: () => void;

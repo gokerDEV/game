@@ -1,9 +1,12 @@
 /**
  * Modular 4-part + prop Puppet Rig Renderer.
  *
- * Every part (`head`, `torso`, `legs`, `arm`, optional `prop`) is its own
- * independently cropped horizontal strip (1 frame static or 8 frames animated)
- * mounted via `torso` sockets (`neck`, `shoulder`, `hip`, `arm.hand`).
+ * Canonical Z-Order (back to front):
+ *   1. legs   (grounded at y = 0)
+ *   2. prop   (equipped weapon or prop at far-arm hand anchor — BEHIND torso)
+ *   3. arm    (far/left poking arm mounted to shoulder socket — BEHIND torso!)
+ *   4. torso  (near/right arm tucked in pocket sits cleanly in front of shoulder seam)
+ *   5. head   (mounted to neck socket in front of collar)
  */
 
 import type {
@@ -11,7 +14,17 @@ import type {
   PuppetEmotion,
   PuppetRuntime,
   PuppetSpec,
+  WeaponSpec,
 } from "../types";
+import { getWeaponById } from "../world/weapons";
+
+export const PUPPET_LAYER_ORDER = [
+  "legs",
+  "prop",
+  "arm",
+  "torso",
+  "head",
+] as const;
 
 export const HEAD_FRAMES: Record<PuppetEmotion, number> = {
   neutral: 0,
@@ -61,6 +74,8 @@ export interface ResolvedPuppetPose {
   headTiltRad: number;
   armThrustX: number;
   armLiftY: number;
+  /** Downward compression in logical pixels when crouching/ducking. */
+  crouchOffsetY: number;
   /** True when talking and head is a 1-frame image (draws crisp minimal cartoon mouth). */
   syntheticMouthOpen: 0 | 1 | 2;
   /** True during the active poke hitbox window. */
@@ -75,6 +90,7 @@ export function resolvePuppetPose(
   actor: PuppetRuntime,
   spec: PuppetSpec,
 ): ResolvedPuppetPose {
+  const isCrouching = actor.activity === "crouch" && actor.grounded;
   const isWalking = actor.activity === "walk" && actor.grounded;
   const isJumping = !actor.grounded || actor.activity === "jump";
   const isPoking = actor.pokeTicks > 0;
@@ -83,7 +99,7 @@ export function resolvePuppetPose(
 
   // --- LEGS ---
   let legsFrame: number = LEGS_FRAMES.idle;
-  if (isJumping) {
+  if (isJumping || isCrouching) {
     legsFrame = LEGS_FRAMES.jump;
   } else if (isWalking) {
     legsFrame =
@@ -125,6 +141,10 @@ export function resolvePuppetPose(
     armFrame = ARM_FRAMES.hurt;
     armThrustX = -5;
     armLiftY = -4;
+  } else if (isCrouching) {
+    armFrame = ARM_FRAMES.idle;
+    armThrustX = -4;
+    armLiftY = 4;
   } else if (actor.emote === "point") {
     armFrame = ARM_FRAMES.point;
     armThrustX = 6;
@@ -171,28 +191,41 @@ export function resolvePuppetPose(
   const headFrame = clampFrame(HEAD_FRAMES[emotion], spec.parts.head.frames);
 
   // --- PROCEDURAL MICRO-MOTION (gives 1-frame parts life!) ---
-  const torsoBobY = isWalking
-    ? Math.abs(Math.sin(actor.walkPhase * 1.05)) * -3.5
-    : isJumping
-      ? -3
-      : Math.sin(actor.idleTicks * 0.08) * 1.1;
+  const crouchOffsetY = isCrouching ? 28 : 0;
+
+  const torsoBobY = isCrouching
+    ? 0
+    : isWalking
+      ? Math.abs(Math.sin(actor.walkPhase * 1.05)) * -3.5
+      : isJumping
+        ? -3
+        : Math.sin(actor.idleTicks * 0.08) * 1.1;
 
   const torsoTiltRad = isHurt
     ? -0.14
-    : isPoking && pokeActive
-      ? 0.09
-      : isWalking
-        ? Math.sin(actor.walkPhase * 1.05) * 0.035
-        : 0;
+    : isCrouching
+      ? 0.14
+      : isPoking && pokeActive
+        ? 0.09
+        : isWalking
+          ? Math.sin(actor.walkPhase * 1.05) * 0.035
+          : 0;
 
-  const headBobY = isTalking ? -syntheticMouthOpen * 0.9 : torsoBobY * 0.35;
+  const headBobY = isCrouching
+    ? 4
+    : isTalking
+      ? -syntheticMouthOpen * 0.9
+      : torsoBobY * 0.35;
+
   const headTiltRad = isHurt
     ? -0.16
-    : isTalking
-      ? Math.sin(actor.idleTicks * 0.35) * 0.04
-      : isPoking && pokeActive
-        ? 0.06
-        : 0;
+    : isCrouching
+      ? -0.06
+      : isTalking
+        ? Math.sin(actor.idleTicks * 0.35) * 0.04
+        : isPoking && pokeActive
+          ? 0.06
+          : 0;
 
   return {
     headFrame,
@@ -205,6 +238,7 @@ export function resolvePuppetPose(
     headTiltRad,
     armThrustX,
     armLiftY,
+    crouchOffsetY,
     syntheticMouthOpen: spec.parts.head.frames <= 1 ? syntheticMouthOpen : 0,
     pokeActive,
   };
@@ -267,24 +301,44 @@ export type ImageLookup = (
   src: string,
 ) => HTMLImageElement | HTMLCanvasElement | undefined;
 
+function weaponToPartModule(weapon: WeaponSpec): PartModuleSpec {
+  return {
+    src: weapon.src,
+    frames: 1,
+    frameWidth: weapon.frameWidth,
+    frameHeight: weapon.frameHeight,
+    pivot: weapon.pivot,
+  };
+}
+
 /**
  * Renders a complete modular 4-part + prop Puppet at its feet-center `(actor.x, actor.y)`.
+ * Exact Z-order: legs -> prop/weapon -> arm (behind torso!) -> torso -> head.
  */
 export function renderPuppet(
   ctx: CanvasRenderingContext2D,
   actor: PuppetRuntime,
   spec: PuppetSpec,
   getImage: ImageLookup,
-  options?: { showSockets?: boolean },
+  options?: { showSockets?: boolean; onDrawLayer?: (layer: string) => void },
 ): ResolvedPuppetPose {
   const pose = resolvePuppetPose(actor, spec);
   const scale = (spec.scale ?? 1) * actor.scale;
+  const isCrouching = pose.crouchOffsetY > 0;
 
   ctx.save();
-  // Ground shadow under feet
+  // Ground shadow under feet (slightly wider when crouching)
   ctx.fillStyle = "rgba(18, 18, 22, 0.18)";
   ctx.beginPath();
-  ctx.ellipse(actor.x, actor.y + 1, 32 * scale, 6 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(
+    actor.x,
+    actor.y + 1,
+    (isCrouching ? 38 : 32) * scale,
+    6 * scale,
+    0,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
 
   // Blink opacity when stunned, hurt, or dying
@@ -310,30 +364,84 @@ export function renderPuppet(
   const hipX = torsoOriginX + sockets.hip.x;
   const hipY = torsoTopY + sockets.hip.y;
 
-  // 1. LEGS (grounded at y = 0, no torso bob so feet stay planted)
+  // 1. LEGS (grounded at y = 0; vertically squashed cleanly during crouch)
+  options?.onDrawLayer?.("legs");
+  ctx.save();
+  if (isCrouching) {
+    ctx.scale(1.12, 0.62);
+  }
   drawPart(
     ctx,
     getImage(parts.legs.src),
     parts.legs,
     pose.legsFrame,
-    hipX,
-    hipY,
+    hipX / (isCrouching ? 1.12 : 1),
+    hipY / (isCrouching ? 0.62 : 1),
     0,
     0,
     0,
   );
+  ctx.restore();
 
-  // Upper body group (pivots gently around hip for bob & tilt)
+  // Upper body group (pivots gently around hip for bob, tilt, and crouch!)
   ctx.save();
-  ctx.translate(hipX, hipY + pose.torsoBobY);
+  ctx.translate(hipX, hipY + pose.torsoBobY + pose.crouchOffsetY);
   if (pose.torsoTiltRad !== 0) {
     ctx.rotate(pose.torsoTiltRad);
   }
 
   const relTorsoX = -sockets.hip.x + parts.torso.pivot.x;
   const relTorsoY = -sockets.hip.y + parts.torso.pivot.y;
+  const relShoulderX = sockets.shoulder.x - sockets.hip.x;
+  const relShoulderY = sockets.shoulder.y - sockets.hip.y;
 
-  // 2. TORSO
+  // 2. PROP / EQUIPPED WEAPON (mounted to far-arm hand anchor — BEHIND torso!)
+  const equippedWeapon = getWeaponById(actor.weaponId);
+  const activeProp: PartModuleSpec | undefined = equippedWeapon
+    ? weaponToPartModule(equippedWeapon)
+    : actor.propVisible
+      ? parts.prop
+      : undefined;
+
+  if (activeProp) {
+    options?.onDrawLayer?.("prop");
+    const armScale = parts.arm.scale ?? 1;
+    const handX =
+      relShoulderX +
+      pose.armThrustX +
+      (sockets.hand.x - parts.arm.pivot.x) * armScale +
+      (parts.arm.offset?.x ?? 0);
+    const handY =
+      relShoulderY +
+      pose.armLiftY +
+      (sockets.hand.y - parts.arm.pivot.y) * armScale +
+      (parts.arm.offset?.y ?? 0);
+    drawPart(
+      ctx,
+      getImage(activeProp.src),
+      activeProp,
+      pose.armFrame,
+      handX,
+      handY,
+    );
+  }
+
+  // 3. ARM mounted to far/left shoulder socket — DRAWN BEHIND TORSO!
+  // Keeps the foreground pocketed right arm clean with zero double-right-arm glitch.
+  options?.onDrawLayer?.("arm");
+  drawPart(
+    ctx,
+    getImage(parts.arm.src),
+    parts.arm,
+    pose.armFrame,
+    relShoulderX,
+    relShoulderY,
+    pose.armThrustX,
+    pose.armLiftY,
+  );
+
+  // 4. TORSO (sits in front of far arm's shoulder seam!)
+  options?.onDrawLayer?.("torso");
   drawPart(
     ctx,
     getImage(parts.torso.src),
@@ -343,7 +451,8 @@ export function renderPuppet(
     relTorsoY,
   );
 
-  // 3. HEAD mounted to neck socket
+  // 5. HEAD mounted to neck socket (frontmost anatomical layer)
+  options?.onDrawLayer?.("head");
   const relNeckX = sockets.neck.x - sockets.hip.x;
   const relNeckY = sockets.neck.y - sockets.hip.y + pose.headBobY;
   drawPart(
@@ -358,10 +467,11 @@ export function renderPuppet(
     pose.headTiltRad,
   );
 
-  // Minimal cartoon mouth overlay for 1-frame static heads (e.g. classic photo/head.png)
+  // Minimal cartoon mouth overlay for 1-frame static heads
   if (pose.syntheticMouthOpen > 0) {
     const hs = parts.head.scale ?? 1;
-    const mouthX = relNeckX + (parts.head.frameWidth - parts.head.pivot.x) * hs - 14 * hs;
+    const mouthX =
+      relNeckX + (parts.head.frameWidth - parts.head.pivot.x) * hs - 14 * hs;
     const mouthY = relNeckY - 14 * hs;
     ctx.save();
     ctx.fillStyle = "#18181b";
@@ -382,54 +492,26 @@ export function renderPuppet(
     ctx.restore();
   }
 
-  // 4. PROP (if visible & equipped — drawn right at arm hand anchor)
-  const relShoulderX = sockets.shoulder.x - sockets.hip.x;
-  const relShoulderY = sockets.shoulder.y - sockets.hip.y;
-
-  if (actor.propVisible && parts.prop) {
+  // Optional Character Lab debug socket overlay
+  if (options?.showSockets) {
     const armScale = parts.arm.scale ?? 1;
     const handX =
       relShoulderX +
       pose.armThrustX +
-      (sockets.hand.x - parts.arm.pivot.x) * armScale +
-      (parts.arm.offset?.x ?? 0);
+      (sockets.hand.x - parts.arm.pivot.x) * armScale;
     const handY =
       relShoulderY +
       pose.armLiftY +
-      (sockets.hand.y - parts.arm.pivot.y) * armScale +
-      (parts.arm.offset?.y ?? 0);
-    drawPart(
-      ctx,
-      getImage(parts.prop.src),
-      parts.prop,
-      pose.armFrame,
-      handX,
-      handY,
-    );
-  }
-
-  // 5. ARM mounted to shoulder socket (in front of torso for crisp poke silhouette)
-  drawPart(
-    ctx,
-    getImage(parts.arm.src),
-    parts.arm,
-    pose.armFrame,
-    relShoulderX,
-    relShoulderY,
-    pose.armThrustX,
-    pose.armLiftY,
-  );
-
-  // Optional Character Lab debug socket overlay
-  if (options?.showSockets) {
+      (sockets.hand.y - parts.arm.pivot.y) * armScale;
     const pts: Array<[number, number, string]> = [
       [0, 0, "#ef4444"], // hip
       [relNeckX, relNeckY, "#3b82f6"], // neck
       [relShoulderX, relShoulderY, "#10b981"], // shoulder
+      [handX, handY, "#f59e0b"], // hand
     ];
     for (const [px, py, col] of pts) {
       ctx.fillStyle = col;
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = "#fff8eb";
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(px, py, 4, 0, Math.PI * 2);
@@ -443,7 +525,8 @@ export function renderPuppet(
 
   // Render comic speech bubble above puppet in unflipped screen coordinates
   if (actor.speech && actor.speech.remainingTicks > 0) {
-    const bubbleY = actor.y - spec.collider.height * scale - 22;
+    const bubbleY =
+      actor.y - (spec.collider.height - pose.crouchOffsetY) * scale - 22;
     renderSpeechBubble(ctx, actor.x, bubbleY, actor.speech.text, actor.facing);
   }
 
@@ -498,8 +581,8 @@ export function renderSpeechBubble(
   roundRectPath(ctx, bx + 3, by + 3, boxW, boxH, 12);
   ctx.fill();
 
-  // Bubble body
-  ctx.fillStyle = "#fffdf7";
+  // Bubble body (warm cream, zero cold white)
+  ctx.fillStyle = "#fff8eb";
   ctx.strokeStyle = "#18181b";
   ctx.lineWidth = 2.5;
   roundRectPath(ctx, bx, by, boxW, boxH, 12);
@@ -508,7 +591,7 @@ export function renderSpeechBubble(
 
   // Pointer tail
   const tailX = Math.max(bx + 18, Math.min(bx + boxW - 18, anchorX));
-  ctx.fillStyle = "#fffdf7";
+  ctx.fillStyle = "#fff8eb";
   ctx.beginPath();
   ctx.moveTo(tailX - 7, by + boxH - 1);
   ctx.lineTo(tailX + facing * 4, by + boxH + 11);

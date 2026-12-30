@@ -4,7 +4,8 @@
  * - Campaign v2 ("The Return Home"): 8 Realms Right -> Left (dir: -1)
  */
 
-import type { CampaignSpec, ChapterSpec, RealmTheme } from "../types";
+import type { CampaignSpec, ChapterSpec, ProjectileKind, RealmTheme } from "../types";
+import { getRealmWeapon } from "./weapons";
 
 export const REALMS: Record<string, RealmTheme> = {
   "skyfall-meadow": {
@@ -247,82 +248,95 @@ function buildV1Chapters(): ChapterSpec[] {
     },
   ];
 
-  return configs.map((c, idx) => ({
-    id: `v1-ch-${idx + 1}`,
-    index: idx,
-    title: c.title,
-    realmId: c.realmId,
-    direction: 1,
-    journey: c.journey,
-    timeLimitSec: 90,
-    heroPropVisible: false,
-    obstacles: c.eggs.map((loc, i) => ({
-      id: `v1-${idx}-egg-${i}`,
-      location: loc,
-      kind: "egg",
-    })),
-    enemies: c.enemies.map((e, i) => ({
-      id: `v1-${idx}-enemy-${i}`,
-      location: e.loc,
-      ammo: e.ammo,
-      hp: e.hp,
-      isBoss: e.isBoss,
-    })),
-    introBeats:
-      idx === 0
-        ? [
-            { atSec: 0, actor: "hero", action: "enter", entryMode: "sky" },
-            {
-              atSec: 0.9,
-              actor: "hero",
-              action: "say",
-              text: c.introLine,
-              durationSec: 2.3,
-            },
-            {
-              atSec: 3.3,
-              actor: "hero",
-              action: "emote",
-              emote: "point",
-              durationSec: 0.7,
-            },
-          ]
-        : [
-            {
-              atSec: 0.1,
-              actor: "hero",
-              action: "say",
-              text: c.introLine,
-              durationSec: 1.8,
-            },
-          ],
-    outroBeats: [
-      ...(idx === 7
-        ? [
-            {
-              atSec: 0.1,
-              actor: "hero",
-              action: "equip" as const,
-              visible: true,
-            },
-          ]
-        : []),
-      {
-        atSec: 0.2,
-        actor: "hero",
-        action: "emote",
-        emote: "cheer",
-        durationSec: 1.6,
-      },
-      {
-        atSec: 0.3,
-        actor: "hero",
-        action: "say",
-        text: c.outroLine,
-        durationSec: 2.0,
-      },
-    ],
-  }));
+  const projTypes: ProjectileKind[] = ["stone", "egg", "arrow"];
+
+  return configs.map((c, idx) => {
+    const realmWeapon = getRealmWeapon(c.realmId);
+    const bonusEggIdx = Math.min(c.eggs.length - 1, Math.max(0, (idx + 1) % c.eggs.length));
+    return {
+      id: `v1-ch-${idx + 1}`,
+      index: idx,
+      title: c.title,
+      realmId: c.realmId,
+      direction: 1,
+      journey: c.journey,
+      timeLimitSec: 90,
+      heroPropVisible: false,
+      obstacles: c.eggs.map((loc, i) => ({
+        id: `v1-${idx}-egg-${i}`,
+        location: loc,
+        kind: "egg",
+        hiddenBonus: i === bonusEggIdx ? "attempt" : undefined,
+      })),
+      enemies: c.enemies.map((e, i) => ({
+        id: `v1-${idx}-enemy-${i}`,
+        location: e.loc,
+        ammo: e.ammo,
+        hp: e.hp,
+        isBoss: e.isBoss,
+        projectileKind: projTypes[(idx + i) % projTypes.length],
+        // First enemy (or boss in final realm) carries the realm's poke tool and drops it!
+        weaponId:
+          (idx === 7 && e.isBoss) || (idx < 7 && i === 0)
+            ? realmWeapon.id
+            : undefined,
+      })),
+      introBeats:
+        idx === 0
+          ? [
+              { atSec: 0, actor: "hero", action: "enter", entryMode: "sky" },
+              {
+                atSec: 0.9,
+                actor: "hero",
+                action: "say",
+                text: c.introLine,
+                durationSec: 2.3,
+              },
+              {
+                atSec: 3.3,
+                actor: "hero",
+                action: "emote",
+                emote: "point",
+                durationSec: 0.7,
+              },
+            ]
+          : [
+              {
+                atSec: 0.1,
+                actor: "hero",
+                action: "say",
+                text: c.introLine,
+                durationSec: 1.8,
+              },
+            ],
+      outroBeats: [
+        ...(idx === 7
+          ? [
+              {
+                atSec: 0.1,
+                actor: "hero",
+                action: "equip" as const,
+                visible: true,
+              },
+            ]
+          : []),
+        {
+          atSec: 0.2,
+          actor: "hero",
+          action: "emote",
+          emote: "cheer",
+          durationSec: 1.6,
+        },
+        {
+          atSec: 0.3,
+          actor: "hero",
+          action: "say",
+          text: c.outroLine,
+          durationSec: 2.0,
+        },
+      ],
+    };
+  });
 }
 
 function buildV2Chapters(): ChapterSpec[] {
@@ -338,10 +352,13 @@ function buildV2Chapters(): ChapterSpec[] {
     "skyfall-meadow": "Return VIII: Homeland Rescue",
   };
 
+  const projTypes: ProjectileKind[] = ["arrow", "stone", "egg"];
+
   return reversed.map((realmId, idx) => {
     const isFirst = idx === 0;
     const isLast = idx === 7;
     const journey = isLast ? 2400 : 2300 + idx * 50;
+    const realmWeapon = getRealmWeapon(realmId);
     return {
       id: `v2-ch-${idx + 1}`,
       index: idx,
@@ -362,22 +379,51 @@ function buildV2Chapters(): ChapterSpec[] {
         id: `v2-${idx}-egg-${i}`,
         location: loc,
         kind: "egg",
+        hiddenBonus: i === 2 ? "attempt" : undefined,
       })),
       enemies: isLast
         ? [
-            { id: `v2-${idx}-e0`, location: 1120, ammo: 3, hp: 5 },
+            {
+              id: `v2-${idx}-e0`,
+              location: 1120,
+              ammo: 3,
+              hp: 5,
+              projectileKind: "stone",
+              weaponId: realmWeapon.id,
+            },
             {
               id: `v2-${idx}-boss`,
               location: 1960,
               ammo: 6,
               hp: 10,
               isBoss: true,
+              projectileKind: "egg",
+              weaponId: "sacred_scepter",
             },
           ]
         : [
-            { id: `v2-${idx}-e0`, location: 860, ammo: 2, hp: 4 },
-            { id: `v2-${idx}-e1`, location: 1620, ammo: 3, hp: 4 },
-            { id: `v2-${idx}-e2`, location: 2040, ammo: 3, hp: 5 },
+            {
+              id: `v2-${idx}-e0`,
+              location: 860,
+              ammo: 2,
+              hp: 4,
+              projectileKind: projTypes[idx % projTypes.length],
+              weaponId: realmWeapon.id,
+            },
+            {
+              id: `v2-${idx}-e1`,
+              location: 1620,
+              ammo: 3,
+              hp: 4,
+              projectileKind: projTypes[(idx + 1) % projTypes.length],
+            },
+            {
+              id: `v2-${idx}-e2`,
+              location: 2040,
+              ammo: 3,
+              hp: 5,
+              projectileKind: projTypes[(idx + 2) % projTypes.length],
+            },
           ],
       introBeats: [
         {

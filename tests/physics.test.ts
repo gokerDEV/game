@@ -192,4 +192,190 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(hardWorld.phase).toBe("failed");
     expect(hardWorld.failReason).toBe("time");
   });
+
+  test("startPaused holds timer in ready phase until start() is called, and letterbox smoothly transitions", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      startPaused: true,
+    });
+    const initialTime = world.remainingTimeSec;
+    for (let i = 0; i < 40; i++) world.step(IDLE_INPUT);
+    expect(world.phase).toBe("ready");
+    expect(world.remainingTimeSec).toBe(initialTime);
+
+    world.start();
+    expect(world.phase).toBe("intro");
+    for (let i = 0; i < 20; i++) world.step(IDLE_INPUT);
+    expect(world.letterboxHeight).toBeGreaterThan(20);
+  });
+
+  test("enemy throws a single fixed bullet type and actively pokes hero from behind", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.introBeats = [];
+    ch.outroBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [
+      { id: "sniper", location: 520, ammo: 3, hp: 5, projectileKind: "egg" },
+    ];
+
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+
+    // Collect fired projectile kinds from this enemy — must ALL be "egg"
+    const firedKinds = new Set<string>();
+    for (let i = 0; i < 160; i++) {
+      world.step(IDLE_INPUT);
+      for (const p of world.projectiles) firedKinds.add(p.kind);
+    }
+    expect(firedKinds.size).toBe(1);
+    expect(firedKinds.has("egg")).toBe(true);
+
+    // Place hero PAST enemy (enemy chasing from behind!) and verify enemy actively pokes hero
+    const ch2 = structuredClone(ch);
+    ch2.enemies = [{ id: "chaser", location: 300, ammo: 0, hp: 5 }];
+    const chaseWorld = new GameWorld({
+      chapter: ch2,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+    chaseWorld.hero.x = 390; // Hero is to the right of enemy, facing right (back turned!)
+    chaseWorld.hero.facing = 1;
+    const startHp = chaseWorld.hero.hp;
+    for (let i = 0; i < 45; i++) chaseWorld.step(IDLE_INPUT);
+    expect(chaseWorld.hero.hp).toBeLessThan(startHp);
+  });
+
+  test("hero crouch dodges high projectiles, and enemy tactical crouch dodges poke until stomped", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.introBeats = [];
+    ch.outroBeats = [];
+    ch.obstacles = [];
+    ch.enemies = [];
+
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+
+    // Spawn high arrow aimed right at standing head height
+    world.projectiles.push({
+      id: "high-arrow",
+      ownerId: "e",
+      kind: "arrow",
+      x: world.hero.x + 80,
+      y: world.hero.y - 96,
+      vx: -10,
+      vy: 0,
+      gravity: 0,
+      w: 20,
+      h: 6,
+      remainingRange: 300,
+      color: "#f59e0b",
+      rotation: Math.PI,
+    });
+
+    const startHp = world.hero.hp;
+    for (let i = 0; i < 20; i++) {
+      world.step({ ...IDLE_INPUT, crouch: true });
+    }
+    expect(world.hero.activity).toBe("crouch");
+    expect(world.hero.hp).toBe(startHp); // Arrow sailed cleanly overhead!
+
+    // Tactical enemy crouch: horizontal poke whiffs, jumping stomp crushes enemy!
+    const ch2 = structuredClone(ch);
+    ch2.enemies = [{ id: "ducker", location: 205, ammo: 0, hp: 3, weaponId: "copper_pipe" }];
+    const duckWorld = new GameWorld({
+      chapter: ch2,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+    });
+    duckWorld.enemies[0].crouchTicks = 60;
+    duckWorld.enemies[0].activity = "crouch";
+
+    duckWorld.step({ ...IDLE_INPUT, poke: true });
+    for (let i = 0; i < 15; i++) duckWorld.step(IDLE_INPUT);
+    expect(duckWorld.enemies[0].hp).toBe(3); // Poke whiffed over crouching enemy!
+
+    // Now drop hero onto crouching enemy -> crushed + drops Copper Pipe weapon pickup!
+    duckWorld.hero.x = duckWorld.enemies[0].x;
+    duckWorld.hero.y = duckWorld.enemies[0].y - 90;
+    duckWorld.hero.vy = 10;
+    duckWorld.hero.grounded = false;
+    for (let i = 0; i < 40; i++) duckWorld.step(IDLE_INPUT);
+
+    expect(duckWorld.enemies.length).toBe(0);
+    // Hero lands right on top of the dropped Copper Pipe and equips it automatically!
+    expect(duckWorld.hero.weaponId).toBe("copper_pipe");
+  });
+
+  test("egg stomp super-bounce with Jump, hidden +1 attempt egg, and attempt clear score bonus", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.introBeats = [];
+    ch.outroBeats = [];
+    ch.enemies = [];
+    ch.journey = 500;
+    ch.obstacles = [
+      { id: "life-egg", location: 160, kind: "egg", hiddenBonus: "attempt" },
+    ];
+
+    const events: string[] = [];
+    const world = new GameWorld({
+      chapter: ch,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "shadow_raider",
+      bossSpecId: "citadel_boss",
+      width: 960,
+      height: 540,
+      attemptsLeft: 3,
+      onEvent: (e) => events.push(e.type),
+    });
+
+    world.hero.x = 180;
+    world.hero.y = world.obstacles[0].y - 6;
+    world.hero.vy = 8;
+    world.hero.grounded = false;
+
+    // Hold jump while stomping -> triggers super bounce (-20.5) AND +1 attempt!
+    world.step({ ...IDLE_INPUT, jump: true });
+    expect(world.hero.vy).toBeLessThanOrEqual(-19);
+    expect(world.attemptsLeft).toBe(4);
+    expect(events).toContain("extra_attempt");
+
+    // Walk to goal -> score includes 4 * 300 = 1200 attempt bonus!
+    const scoreBeforeFinish = world.score;
+    world.hero.x = ch.journey - 10;
+    world.hero.y = world.groundY;
+    world.hero.grounded = true;
+    world.step(IDLE_INPUT);
+    expect(world.phase).toBe("chapter_complete");
+    expect(world.score).toBeGreaterThanOrEqual(scoreBeforeFinish + 1200);
+  });
 });

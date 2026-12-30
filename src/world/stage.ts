@@ -213,6 +213,7 @@ function drawFlag(
 
 /**
  * Renders a classic geometric blue-in-orange-nest obstacle (Egg / Crate / Spike).
+ * Eggs hiding an extra attempt show a subtle golden shimmer along the crack.
  */
 export function renderObstacle(
   ctx: CanvasRenderingContext2D,
@@ -222,8 +223,11 @@ export function renderObstacle(
   h: number,
   frame: number,
   dying: boolean,
+  hiddenBonus?: "attempt",
 ): void {
-  if (screenX < -80 || screenX > ctx.canvas.width + 80) return;
+  const dprScale = ctx.getTransform().a || 1;
+  const logicalW = (ctx.canvas.width || 1200) / dprScale;
+  if (screenX < -80 || screenX > logicalW + 80) return;
   ctx.save();
   if (dying) {
     // Crushed egg shell flat on ground
@@ -236,7 +240,7 @@ export function renderObstacle(
     ctx.lineTo(screenX + w, groundY);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = "#0ea5e9";
+    ctx.fillStyle = hiddenBonus === "attempt" ? "#fbbf24" : "#0ea5e9";
     ctx.fillRect(screenX + 12, groundY - 7, w - 24, 5);
     ctx.restore();
     return;
@@ -246,16 +250,32 @@ export function renderObstacle(
   const cx = screenX + w / 2;
   const topY = groundY - h;
 
-  // Blue egg
-  ctx.fillStyle = "#00a2e8";
-  ctx.strokeStyle = "#18181b";
-  ctx.lineWidth = 2;
+  // Blue egg (golden aura ring if hiding +1 attempt)
+  if (hiddenBonus === "attempt") {
+    ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + wobble * 0.5,
+      topY + h * 0.45,
+      w * 0.45 + Math.sin(frame * 0.25) * 2,
+      h * 0.5,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+  }
+
+  ctx.fillStyle = hiddenBonus === "attempt" ? "#0284c7" : "#00a2e8";
+  ctx.strokeStyle = hiddenBonus === "attempt" ? "#fbbf24" : "#18181b";
+  ctx.lineWidth = hiddenBonus === "attempt" ? 2.5 : 2;
   ctx.beginPath();
   ctx.ellipse(cx + wobble * 0.5, topY + h * 0.45, w * 0.34, h * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   // Crack line
+  ctx.strokeStyle = hiddenBonus === "attempt" ? "#fef08a" : "#18181b";
   ctx.beginPath();
   ctx.moveTo(cx + wobble * 0.5, topY + 6);
   ctx.lineTo(cx - 3 + wobble * 0.5, topY + 14);
@@ -263,6 +283,8 @@ export function renderObstacle(
   ctx.stroke();
 
   // Orange spiky nest
+  ctx.strokeStyle = "#18181b";
+  ctx.lineWidth = 2;
   ctx.fillStyle = "#f97316";
   ctx.beginPath();
   ctx.moveTo(screenX + 2, groundY);
@@ -275,5 +297,47 @@ export function renderObstacle(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Renders a glowing dropped realm poke tool waiting to be picked up by the hero.
+ */
+export function renderWeaponPickup(
+  ctx: CanvasRenderingContext2D,
+  screenX: number,
+  y: number,
+  bobTick: number,
+  name: string,
+  bonusDamage: number,
+  color: string,
+  img?: HTMLImageElement | HTMLCanvasElement,
+): void {
+  const bobY = Math.sin(bobTick * 0.16) * 5;
+  ctx.save();
+  ctx.translate(screenX, y + bobY);
+
+  // Soft warm glow halo
+  ctx.fillStyle = "rgba(251, 191, 36, 0.24)";
+  ctx.beginPath();
+  ctx.arc(0, 0, 26 + Math.sin(bobTick * 0.2) * 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (img) {
+    ctx.drawImage(img, -30, -13, 60, 26);
+  } else {
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#fff8eb";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(-22, -5, 44, 10);
+    ctx.strokeRect(-22, -5, 44, 10);
+  }
+
+  ctx.font = '700 10px "Paper Mono", ui-monospace, monospace';
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#18181b";
+  ctx.fillRect(-44, -34, 88, 16);
+  ctx.fillStyle = "#fff8eb";
+  ctx.fillText(`${name} +${bonusDamage}`, 0, -22);
   ctx.restore();
 }

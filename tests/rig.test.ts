@@ -1,14 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
   ARM_FRAMES,
+  CHARACTER_V1_JSON_SCHEMA,
   HEAD_FRAMES,
   LEGS_FRAMES,
+  PUPPET_LAYER_ORDER,
+  buildAssemblyGuideSvg,
   buildPartGuideSvg,
   buildZipBytes,
   createBuiltinPuppets,
   createPuppetRuntime,
   detectStripFrameCount,
   importCharacterPackZip,
+  renderAnimationSheetSvg,
+  renderPuppet,
+  renderPuppetToSvg,
   resolvePuppetPose,
   validatePuppetSpec,
 } from "../src";
@@ -131,5 +137,66 @@ describe("@goker/game puppet rig & validator", () => {
     expect(imported.ok).toBe(true);
     expect(imported.value?.id).toBe("zip_hero");
     expect(imported.value?.parts.head.src.startsWith("data:image/svg+xml;base64,")).toBe(true);
+  });
+
+  test("renders arm and prop BEHIND torso (canonical Z-order) and supports crouch pose", () => {
+    expect([...PUPPET_LAYER_ORDER]).toEqual([
+      "legs",
+      "prop",
+      "arm",
+      "torso",
+      "head",
+    ]);
+
+    const actor = createPuppetRuntime({
+      id: "hero",
+      specId: "king_classic",
+      role: "hero",
+      x: 200,
+      y: 400,
+      facing: 1,
+      propVisible: true,
+    });
+    actor.activity = "crouch";
+    const crouchPose = resolvePuppetPose(actor, king);
+    expect(crouchPose.crouchOffsetY).toBeGreaterThan(0);
+
+    // Mock minimal 2D context to verify exact draw order
+    const layers: string[] = [];
+    const noop = () => {};
+    const mockCtx = {
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      ellipse: noop,
+      fill: noop,
+      stroke: noop,
+      translate: noop,
+      scale: noop,
+      rotate: noop,
+      drawImage: noop,
+      arc: noop,
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      globalAlpha: 1,
+    } as unknown as CanvasRenderingContext2D;
+
+    renderPuppet(mockCtx, actor, king, () => undefined, {
+      onDrawLayer: (l) => layers.push(l),
+    });
+    expect(layers).toEqual(["legs", "prop", "arm", "torso", "head"]);
+
+    // Verify deterministic SVG compositor & schema
+    const previewSvg = renderPuppetToSvg(king, { activity: "poke", showSockets: true });
+    expect(previewSvg).toContain("<svg");
+    const animSvg = renderAnimationSheetSvg(king);
+    expect(animSvg).toContain("CROUCH");
+    expect(animSvg).toContain("POKE!");
+    const guideSvg = buildAssemblyGuideSvg(king);
+    expect(guideSvg).toContain("BEHIND torso");
+    expect(CHARACTER_V1_JSON_SCHEMA.$id).toBe(
+      "https://pokking.com/schemas/character.v1.schema.json",
+    );
   });
 });
