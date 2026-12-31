@@ -221,7 +221,7 @@ export function renderObstacle(
   screenX: number,
   groundY: number,
   w: number,
-  h: number,
+  _h: number,
   frame: number,
   dying: boolean,
   hiddenBonus?: "attempt",
