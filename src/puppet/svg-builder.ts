@@ -422,12 +422,112 @@ export function createGeometricPuppetSpec(
 }
 
 /**
- * Built-in ready-to-play & mix-and-match character roster (all using goker's seamless Bauhaus anatomy!).
+ * Built-in ready-to-play & mix-and-match character roster:
+ * - Hero + classic presets (`king_classic`, `shadow_raider`, `citadel_boss`, `princess_nova`, `cyber_pigeon`)
+ * - 8 Realm Bosses (`boss_basin`..`boss_harbor`) + 16 Realm Enemies (`foe_basin_a`..`foe_harbor_b`)
+ *   using goker's extracted transparent Bauhaus PNG parts when `castImageBase` is provided.
  */
+export const REALM_CAST_DEFINITIONS: ReadonlyArray<{
+  id: string;
+  name: string;
+  description: string;
+  role: "boss" | "enemy";
+  scale: number;
+  robeBoss?: boolean;
+  jacket: string;
+  jacketShadow: string;
+  pants: string;
+  hair: string;
+  skin: string;
+}> = [
+  // 8 Realm Bosses (100% apolitical whimsical titles!)
+  { id: "boss_basin", name: "The Tracksuit Keeper", description: "Realm I Vault Keeper guarding the Black Barrel.", role: "boss", scale: 1.24, jacket: "#be1e2d", jacketShadow: "#ef4444", pants: "#3f2e21", hair: "#18181b", skin: "#f6c0a5" },
+  { id: "boss_dust", name: "The Olive Warden", description: "Realm II Canyon Warden guarding the Iron Derrick.", role: "boss", scale: 1.24, jacket: "#4d5533", jacketShadow: "#657144", pants: "#363c24", hair: "#2c221e", skin: "#f2bfa0" },
+  { id: "boss_mist", name: "The Turban Sage", description: "Realm III Mist Sage guarding the Strait Key.", role: "boss", scale: 1.24, jacket: "#264642", jacketShadow: "#3b6660", pants: "#d8ceb8", hair: "#18181b", skin: "#f0c2a4" },
+  { id: "boss_tropics", name: "The Gold-Tie Magnate", description: "Realm IV Tropics Magnate guarding the Golden Banana.", role: "boss", scale: 1.24, jacket: "#1e3a6d", jacketShadow: "#2b4e8c", pants: "#182d54", hair: "#3d2618", skin: "#f6c0a5" },
+  { id: "boss_rivers", name: "The Crimson-Tie Chief", description: "Realm V Bridge Chief guarding the Wax Decree.", role: "boss", scale: 1.24, jacket: "#4a3225", jacketShadow: "#6b4735", pants: "#38261c", hair: "#27272a", skin: "#f2bfa0" },
+  { id: "boss_savanna", name: "The Emerald Elder", description: "Realm VI Savanna Elder guarding the Flame Canister.", role: "boss", scale: 1.24, robeBoss: true, jacket: "#9cc08a", jacketShadow: "#5b8c5a", pants: "#18181b", hair: "#14532d", skin: "#9c6342" },
+  { id: "boss_quay", name: "The Silver-Hair Captain", description: "Realm VII Quay Captain guarding the Cobalt Ingot.", role: "boss", scale: 1.24, jacket: "#7a8c57", jacketShadow: "#94a66d", pants: "#a67c46", hair: "#cbd5e1", skin: "#f6c0a5" },
+  { id: "boss_harbor", name: "The Harbor Admiral", description: "Realm VIII Admiral guarding the final Anchor Charter.", role: "boss", scale: 1.26, jacket: "#233966", jacketShadow: "#3b5998", pants: "#1a2a4c", hair: "#33302e", skin: "#8c573c" },
+  // 16 Realm Enemies (2 distinct types per realm!)
+  { id: "foe_basin_a", name: "Red-Cap Runner", description: "Velvet Basin street runner.", role: "enemy", scale: 1.0, jacket: "#1d3557", jacketShadow: "#be1e2d", pants: "#1d3557", hair: "#18181b", skin: "#f6c0a5" },
+  { id: "foe_basin_b", name: "Backpack Scout", description: "Velvet Basin gold-tee scout.", role: "enemy", scale: 1.0, jacket: "#facc15", jacketShadow: "#6d28d9", pants: "#1e40af", hair: "#3b2314", skin: "#f0b892" },
+  { id: "foe_dust_a", name: "Scroll Courier", description: "Dustlands hooded courier.", role: "enemy", scale: 1.0, jacket: "#26406b", jacketShadow: "#3b5b8c", pants: "#1f2937", hair: "#1e3a5f", skin: "#f6c0a5" },
+  { id: "foe_dust_b", name: "Vest Lookout", description: "Dustlands tactical lookout.", role: "enemy", scale: 1.0, jacket: "#52525b", jacketShadow: "#a1a1aa", pants: "#4d5533", hair: "#18181b", skin: "#f2bfa0" },
+  { id: "foe_mist_a", name: "Tote Scholar", description: "Saffron Mist burgundy scholar.", role: "enemy", scale: 1.0, jacket: "#6b2131", jacketShadow: "#9f3148", pants: "#1f2937", hair: "#18181b", skin: "#f6c0a5" },
+  { id: "foe_mist_b", name: "Specs Archivist", description: "Saffron Mist bookish archivist.", role: "enemy", scale: 1.0, jacket: "#64646b", jacketShadow: "#82828a", pants: "#573d2c", hair: "#18181b", skin: "#f6c0a5" },
+  { id: "foe_tropics_a", name: "Safari Tracker", description: "Golden Tropics khaki tracker.", role: "enemy", scale: 1.0, jacket: "#115e59", jacketShadow: "#d6c5a3", pants: "#1e293b", hair: "#18181b", skin: "#f0b892" },
+  { id: "foe_tropics_b", name: "Raincoat Hiker", description: "Golden Tropics yellow-coat hiker.", role: "enemy", scale: 1.0, jacket: "#facc15", jacketShadow: "#eab308", pants: "#1e293b", hair: "#1d4ed8", skin: "#f6c0a5" },
+  { id: "foe_rivers_a", name: "Wrench Mechanic", description: "Twin Rivers overalls mechanic.", role: "enemy", scale: 1.0, jacket: "#7c4a2d", jacketShadow: "#9ca3af", pants: "#18181b", hair: "#27272a", skin: "#f2bfa0" },
+  { id: "foe_rivers_b", name: "Blueprint Mason", description: "Twin Rivers drafting mason.", role: "enemy", scale: 1.0, jacket: "#283c6b", jacketShadow: "#e5dccb", pants: "#18181b", hair: "#e5dccb", skin: "#f6c0a5" },
+  { id: "foe_savanna_a", name: "Pattern Weaver", description: "Emerald Savanna diamond-print weaver.", role: "enemy", scale: 1.0, jacket: "#4d7c3f", jacketShadow: "#facc15", pants: "#4d6436", hair: "#2c1e16", skin: "#9c6342" },
+  { id: "foe_savanna_b", name: "Radio DJ", description: "Emerald Savanna boombox broadcaster.", role: "enemy", scale: 1.0, jacket: "#f97316", jacketShadow: "#fb923c", pants: "#1f2937", hair: "#18181b", skin: "#8c573c" },
+  { id: "foe_quay_a", name: "Teal-Shirt Sailor", description: "Coral Quay dockhand sailor.", role: "enemy", scale: 1.0, jacket: "#45b3b8", jacketShadow: "#67d1d6", pants: "#1e293b", hair: "#71717a", skin: "#f0b892" },
+  { id: "foe_quay_b", name: "Guitar Busker", description: "Coral Quay strolling busker.", role: "enemy", scale: 1.0, jacket: "#e06d53", jacketShadow: "#f4a28c", pants: "#18181b", hair: "#18181b", skin: "#f0b892" },
+  { id: "foe_harbor_a", name: "Lilac Traveler", description: "Starlight Harbor coastal traveler.", role: "enemy", scale: 1.0, jacket: "#6495c4", jacketShadow: "#b992ba", pants: "#1e3a5f", hair: "#b992ba", skin: "#a66c48" },
+  { id: "foe_harbor_b", name: "Green-Badge Clerk", description: "Starlight Harbor manifest clerk.", role: "enemy", scale: 1.0, jacket: "#4d7c4f", jacketShadow: "#6ba36d", pants: "#1f2937", hair: "#18181b", skin: "#8c573c" },
+];
+
+function createRasterCastPuppet(
+  def: (typeof REALM_CAST_DEFINITIONS)[number],
+  castImageBase: string,
+): PuppetSpec {
+  const dir = `${castImageBase}/${def.id}`;
+  const isRobe = Boolean(def.robeBoss);
+  return {
+    schemaVersion: 1,
+    id: def.id,
+    name: def.name,
+    author: "goker",
+    description: def.description,
+    scale: def.scale,
+    collider: { width: 72, height: 122 },
+    pokeReach: def.role === "boss" ? 56 : 52,
+    sockets: {
+      neck: { x: 40, y: 14 },
+      shoulder: { x: 56, y: 27 },
+      hip: { x: 39, y: isRobe ? 54 : 44 },
+      hand: { x: 76, y: 26 },
+    },
+    parts: {
+      head: {
+        src: `${dir}/head.png`,
+        frames: 1,
+        frameWidth: 80,
+        frameHeight: 76,
+        pivot: { x: 40, y: 66 },
+      },
+      torso: {
+        src: `${dir}/torso.png`,
+        frames: 1,
+        frameWidth: 78,
+        frameHeight: isRobe ? 68 : 56,
+        pivot: { x: 39, y: 28 },
+      },
+      legs: {
+        src: `${dir}/legs.png`,
+        frames: 1,
+        frameWidth: 76,
+        frameHeight: isRobe ? 20 : 36,
+        pivot: { x: 38, y: isRobe ? 2 : 6 },
+      },
+      arm: {
+        src: `${dir}/arm.png`,
+        frames: 1,
+        frameWidth: 92,
+        frameHeight: 52,
+        pivot: { x: 10, y: 26 },
+      },
+    },
+  };
+}
+
 export function createBuiltinPuppets(options?: {
   classicImageBase?: string;
+  castImageBase?: string;
 }): Record<string, PuppetSpec> {
   const base = options?.classicImageBase;
+  const castBase = options?.castImageBase;
 
   const kingClassic = createGeometricPuppetSpec(
     "king_classic",
@@ -546,8 +646,36 @@ export function createBuiltinPuppets(options?: {
     },
   );
 
+  const castEntries: Record<string, PuppetSpec> = {};
+  for (const def of REALM_CAST_DEFINITIONS) {
+    castEntries[def.id] = castBase
+      ? createRasterCastPuppet(def, castBase)
+      : createGeometricPuppetSpec(
+          def.id,
+          def.name,
+          def.description,
+          {
+            skin: def.skin,
+            hair: def.hair,
+            hairAccent: "#FBB040",
+            jacket: def.jacket,
+            jacketShadow: def.jacketShadow,
+            pants: def.pants,
+            boot: "#111113",
+            glove: def.skin,
+            propMain: "#5E7075",
+            propAccent: "#FBB040",
+            outline: "#fff8eb",
+            eye: "#18181b",
+            style: def.role === "boss" ? "boss" : "raider",
+          },
+          { scale: def.scale },
+        );
+  }
+
   return {
     king_classic: kingClassic,
+    ...castEntries,
     shadow_raider: shadowRaider,
     citadel_boss: citadelBoss,
     princess_nova: princessNova,

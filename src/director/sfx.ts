@@ -191,6 +191,7 @@ export class CartoonSfx {
         osc.start(now);
         osc.stop(now + 0.17);
         break;
+      case "relic_pickup":
       case "crown_pickup":
         osc.type = "triangle";
         osc.frequency.setValueAtTime(523.25, now);

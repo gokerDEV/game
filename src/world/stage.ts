@@ -212,8 +212,9 @@ function drawFlag(
 }
 
 /**
- * Renders a classic geometric blue-in-orange-nest obstacle (Egg / Crate / Spike).
- * Eggs hiding an extra attempt show a subtle golden shimmer along the crack.
+ * Renders a cute Bauhaus geometric swaddled baby ("kundakli bebek") obstacle!
+ * Gently rocks in place; bouncing on top launches the hero with a cheerful star puff.
+ * Swaddles hiding an extra attempt wear a golden shimmer ribbon.
  */
 export function renderObstacle(
   ctx: CanvasRenderingContext2D,
@@ -228,75 +229,143 @@ export function renderObstacle(
   const dprScale = ctx.getTransform().a || 1;
   const logicalW = (ctx.canvas.width || 1200) / dprScale;
   if (screenX < -80 || screenX > logicalW + 80) return;
+
+  const cx = screenX + w / 2;
   ctx.save();
+
   if (dying) {
-    // Crushed egg shell flat on ground
-    ctx.fillStyle = "#f97316";
-    ctx.beginPath();
-    ctx.moveTo(screenX, groundY);
-    ctx.lineTo(screenX + 8, groundY - 12);
-    ctx.lineTo(screenX + w * 0.5, groundY - 6);
-    ctx.lineTo(screenX + w - 8, groundY - 12);
-    ctx.lineTo(screenX + w, groundY);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = hiddenBonus === "attempt" ? "#fbbf24" : "#0ea5e9";
-    ctx.fillRect(screenX + 12, groundY - 7, w - 24, 5);
+    // Cheerful cartoon bounce puff + tiny stars & floating pacifier
+    const rise = Math.min(18, (frame % 12) * 1.4);
+    ctx.fillStyle = hiddenBonus === "attempt" ? "#fbbf24" : "#fff8eb";
+    for (const [dx, dy, r] of [
+      [-14, -14 - rise, 5],
+      [0, -22 - rise, 6],
+      [14, -12 - rise, 5],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + dx, groundY + dy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }
 
-  const wobble = Math.sin(frame * 0.35) * 2.5;
-  const cx = screenX + w / 2;
-  const topY = groundY - h;
+  const rock = Math.sin(frame * 0.22) * 0.08;
+  const isBonus = hiddenBonus === "attempt";
+  const clothColor = isBonus ? "#fef08a" : "#f5efe6";
+  const ribbonColor = isBonus ? "#f59e0b" : "#38bdf8";
+  const ribbonDark = isBonus ? "#d97706" : "#0284c7";
 
-  // Blue egg (golden aura ring if hiding +1 attempt)
-  if (hiddenBonus === "attempt") {
-    ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+  ctx.translate(cx, groundY - 4);
+  ctx.rotate(rock);
+
+  // Subtle golden halo for hidden +1 LIFE swaddle
+  if (isBonus) {
+    ctx.fillStyle = "rgba(251, 191, 36, 0.28)";
     ctx.beginPath();
-    ctx.ellipse(
-      cx + wobble * 0.5,
-      topY + h * 0.45,
-      w * 0.45 + Math.sin(frame * 0.25) * 2,
-      h * 0.5,
-      0,
-      0,
-      Math.PI * 2,
-    );
+    ctx.arc(0, -18, 26 + Math.sin(frame * 0.25) * 2.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = hiddenBonus === "attempt" ? "#0284c7" : "#00a2e8";
-  ctx.strokeStyle = hiddenBonus === "attempt" ? "#fbbf24" : "#18181b";
-  ctx.lineWidth = hiddenBonus === "attempt" ? 2.5 : 2;
-  ctx.beginPath();
-  ctx.ellipse(cx + wobble * 0.5, topY + h * 0.45, w * 0.34, h * 0.42, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Outer warm-cream Bauhaus sticker outline (drawn behind fills!)
+  const traceBundle = () => {
+    ctx.beginPath();
+    // Swaddle body + head silhouette (upright tilted cocoon)
+    ctx.moveTo(-16, 2);
+    ctx.lineTo(-19, -15);
+    ctx.lineTo(-12, -30);
+    ctx.lineTo(-6, -39);
+    ctx.lineTo(8, -40);
+    ctx.lineTo(15, -31);
+    ctx.lineTo(18, -14);
+    ctx.lineTo(14, 2);
+    ctx.closePath();
+  };
+  ctx.strokeStyle = "#fff8eb";
+  ctx.lineWidth = 6;
+  ctx.lineJoin = "round";
+  traceBundle();
   ctx.stroke();
 
-  // Crack line
-  ctx.strokeStyle = hiddenBonus === "attempt" ? "#fef08a" : "#18181b";
+  // Swaddle wrap body (geometric cloth cocoon)
+  ctx.fillStyle = clothColor;
   ctx.beginPath();
-  ctx.moveTo(cx + wobble * 0.5, topY + 6);
-  ctx.lineTo(cx - 3 + wobble * 0.5, topY + 14);
-  ctx.lineTo(cx + 2 + wobble * 0.5, topY + 20);
-  ctx.stroke();
-
-  // Orange spiky nest
-  ctx.strokeStyle = "#18181b";
-  ctx.lineWidth = 2;
-  ctx.fillStyle = "#f97316";
-  ctx.beginPath();
-  ctx.moveTo(screenX + 2, groundY);
-  ctx.lineTo(screenX + 7, groundY - 16);
-  ctx.lineTo(screenX + 16, groundY - 10);
-  ctx.lineTo(cx, groundY - 15);
-  ctx.lineTo(screenX + w - 16, groundY - 10);
-  ctx.lineTo(screenX + w - 7, groundY - 16);
-  ctx.lineTo(screenX + w - 2, groundY);
+  ctx.moveTo(-15, 2);
+  ctx.lineTo(-18, -14);
+  ctx.lineTo(-11, -26);
+  ctx.lineTo(12, -26);
+  ctx.lineTo(17, -14);
+  ctx.lineTo(13, 2);
   ctx.closePath();
   ctx.fill();
-  ctx.stroke();
+
+  // Crisscross swaddle bands (classic kundak ribbons!)
+  ctx.fillStyle = ribbonColor;
+  ctx.beginPath();
+  ctx.moveTo(-15, -18);
+  ctx.lineTo(14, -8);
+  ctx.lineTo(13, -3);
+  ctx.lineTo(-16, -13);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = ribbonDark;
+  ctx.beginPath();
+  ctx.moveTo(14, -18);
+  ctx.lineTo(-15, -7);
+  ctx.lineTo(-14, -2);
+  ctx.lineTo(15, -13);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tiny center bow knot
+  ctx.fillStyle = isBonus ? "#ea433e" : "#fb7185";
+  ctx.fillRect(-3.5, -14, 7, 5);
+
+  // Hood fold framing the baby's face
+  ctx.fillStyle = ribbonColor;
+  ctx.beginPath();
+  ctx.moveTo(-11, -24);
+  ctx.lineTo(-9, -37);
+  ctx.lineTo(9, -38);
+  ctx.lineTo(13, -24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Peeking geometric baby face
+  ctx.fillStyle = "#F6C0A5";
+  ctx.beginPath();
+  ctx.moveTo(-7, -24);
+  ctx.lineTo(-6, -34);
+  ctx.lineTo(8, -34);
+  ctx.lineTo(10, -24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Tiny tuft of hair
+  ctx.fillStyle = "#FBB040";
+  ctx.beginPath();
+  ctx.moveTo(0, -34);
+  ctx.lineTo(3, -38);
+  ctx.lineTo(6, -34);
+  ctx.closePath();
+  ctx.fill();
+
+  // Cute sleepy eyes + tiny rosy cheeks + pacifier dot
+  ctx.fillStyle = "#414042";
+  ctx.fillRect(-3, -30, 3.5, 1.6);
+  ctx.fillRect(3.5, -30, 3.5, 1.6);
+
+  ctx.fillStyle = "#fda4af";
+  ctx.fillRect(-5, -27.5, 2.5, 2);
+  ctx.fillRect(6.5, -27.5, 2.5, 2);
+
+  // Tiny pacifier
+  ctx.fillStyle = isBonus ? "#f59e0b" : "#38bdf8";
+  ctx.beginPath();
+  ctx.arc(2, -25.5, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -339,6 +408,51 @@ export function renderWeaponPickup(
   ctx.fillRect(-44, -34, 88, 16);
   ctx.fillStyle = "#fff8eb";
   ctx.fillText(`${name} +${bonusDamage}`, 0, -22);
+  ctx.restore();
+}
+
+/**
+ * Renders a glowing Final Boss Relic Drop (1 per realm, 8 total -> unlocks Crown & Sword!).
+ */
+export function renderRelicPickup(
+  ctx: CanvasRenderingContext2D,
+  screenX: number,
+  y: number,
+  bobTick: number,
+  name: string,
+  relicNumber: number,
+  img?: HTMLImageElement | HTMLCanvasElement,
+): void {
+  const bobY = Math.sin(bobTick * 0.14) * 6;
+  ctx.save();
+  ctx.translate(screenX, y + bobY);
+
+  // Golden radiant beacon
+  ctx.fillStyle = "rgba(251, 176, 64, 0.3)";
+  ctx.beginPath();
+  ctx.arc(0, -4, 34 + Math.sin(bobTick * 0.18) * 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (img) {
+    ctx.drawImage(img, -28, -32, 56, 56);
+  } else {
+    ctx.fillStyle = "#fbbf24";
+    ctx.strokeStyle = "#fff8eb";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, -4, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  ctx.font = '700 10px "Paper Mono", ui-monospace, monospace';
+  ctx.textAlign = "center";
+  const label = `RELIC ${relicNumber}/8 · ${name.toUpperCase()}`;
+  const tw = Math.max(108, ctx.measureText(label).width + 16);
+  ctx.fillStyle = "#18181b";
+  ctx.fillRect(-tw / 2, -52, tw, 17);
+  ctx.fillStyle = "#FBB040";
+  ctx.fillText(label, 0, -40);
   ctx.restore();
 }
 

@@ -1,22 +1,44 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BUILTIN_CAMPAIGNS,
   CAMPAIGN_V1_SCEPTER,
-  CAMPAIGN_V2_RETURN,
   GameWorld,
+  REALM_RELIC_ORDER,
   createBuiltinPuppets,
 } from "../src";
 
 const IDLE_INPUT = { left: false, right: false, jump: false, poke: false };
 
-describe("@goker/game bidirectional world & poke physics", () => {
+describe("@goker/game world, 8-realm campaign & poke physics", () => {
   const roster = createBuiltinPuppets();
 
-  test("Campaign v1 (east) & v2 (west) both have 8 chapters with opposite directions", () => {
+  test("Campaign v1 has 8 realms, each with 2 unique enemy types, 1 unique boss, 1 boss relic drop, and swaddled baby obstacles", () => {
+    expect(BUILTIN_CAMPAIGNS.length).toBe(1);
     expect(CAMPAIGN_V1_SCEPTER.chapters.length).toBe(8);
-    expect(CAMPAIGN_V2_RETURN.chapters.length).toBe(8);
-    expect(CAMPAIGN_V1_SCEPTER.chapters[0].direction).toBe(1);
-    expect(CAMPAIGN_V2_RETURN.chapters[0].direction).toBe(-1);
-    expect(CAMPAIGN_V2_RETURN.chapters[7].goalNpc?.specId).toBe("princess_nova");
+    const seenBosses = new Set<string>();
+    const seenRelics = new Set<string>();
+
+    for (const ch of CAMPAIGN_V1_SCEPTER.chapters) {
+      expect(ch.direction).toBe(1);
+      expect(ch.bossRelicId).toBeTruthy();
+      seenRelics.add(ch.bossRelicId!);
+
+      const regular = ch.enemies.filter((e) => !e.isBoss);
+      const bosses = ch.enemies.filter((e) => e.isBoss);
+      expect(bosses.length).toBe(1);
+      expect(bosses[0].specId).toBeTruthy();
+      seenBosses.add(bosses[0].specId!);
+
+      const distinctFoes = new Set(regular.map((e) => e.specId));
+      expect(distinctFoes.size).toBe(2);
+
+      // Every realm uses swaddled baby obstacles
+      expect(ch.obstacles.every((o) => o.kind === "baby")).toBe(true);
+    }
+
+    expect(seenBosses.size).toBe(8);
+    expect(seenRelics.size).toBe(8);
+    expect(REALM_RELIC_ORDER.length).toBe(8);
   });
 
   test("poke deals damage, knocks enemy back, triggers surprised emotion, and kills deterministically", () => {
@@ -85,29 +107,37 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(world.score).toBeGreaterThanOrEqual(50);
   });
 
-  test("Auto-Actor Cartoon Mode completes a bidirectional reverse (v2) chapter end-to-end", () => {
-    const ch = structuredClone(CAMPAIGN_V2_RETURN.chapters[0]);
-    ch.journey = 900;
-    ch.obstacles = [{ id: "o1", location: 350, kind: "egg" }];
-    ch.enemies = [{ id: "e1", location: 550, ammo: 0, hp: 2 }];
+  test("Auto-Actor Cartoon Mode completes a Realm I chapter with Boss Relic drop end-to-end", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
+    ch.journey = 950;
+    ch.obstacles = [{ id: "o1", location: 320, kind: "baby" }];
+    ch.enemies = [
+      { id: "e1", location: 500, specId: "foe_basin_a", ammo: 0, hp: 2 },
+      { id: "b1", location: 740, specId: "boss_basin", ammo: 1, hp: 4, isBoss: true },
+    ];
 
+    const collected: string[] = [];
     const world = new GameWorld({
       chapter: ch,
       roster,
       heroSpecId: "king_classic",
-      enemySpecId: "shadow_raider",
-      bossSpecId: "citadel_boss",
+      enemySpecId: "foe_basin_a",
+      bossSpecId: "boss_basin",
       width: 960,
       height: 540,
       autoPlay: true,
+      onEvent: (ev) => {
+        if (ev.type === "relic_pickup" && ev.relicId) collected.push(ev.relicId);
+      },
     });
 
-    // Run deterministic ticks until intro -> auto-play -> outro -> chapter_complete
-    for (let i = 0; i < 900 && world.phase !== "chapter_complete"; i++) {
+    // Run deterministic ticks until intro -> auto-play -> relic pickup -> outro -> chapter_complete
+    for (let i = 0; i < 1200 && world.phase !== "chapter_complete"; i++) {
       world.step(IDLE_INPUT);
     }
 
     expect(world.phase).toBe("chapter_complete");
+    expect(collected).toContain("relic_barrel");
     expect(world.getProgressRatio()).toBeGreaterThan(0.9);
   });
 
@@ -379,8 +409,8 @@ describe("@goker/game bidirectional world & poke physics", () => {
     expect(world.score).toBeGreaterThanOrEqual(scoreBeforeFinish + 1200);
   });
 
-  test("Campaign v2 wears Royal Crown on head across weapon pickups and never downgrades stronger weapons", () => {
-    const ch = structuredClone(CAMPAIGN_V2_RETURN.chapters[0]);
+  test("Collecting all 8 Relics wears Royal Crown & Royal Sword and never downgrades stronger weapons", () => {
+    const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[0]);
     ch.introBeats = [];
     ch.outroBeats = [];
     ch.obstacles = [];
@@ -390,17 +420,17 @@ describe("@goker/game bidirectional world & poke physics", () => {
       chapter: ch,
       roster,
       heroSpecId: "king_classic",
-      enemySpecId: "shadow_raider",
-      bossSpecId: "citadel_boss",
+      enemySpecId: "foe_basin_a",
+      bossSpecId: "boss_basin",
       width: 960,
       height: 540,
-      initialWeaponId: "obsidian_halberd", // +3 DMG
+      collectedRelics: [...REALM_RELIC_ORDER],
     });
 
     expect(world.hero.crownVisible).toBe(true);
-    expect(world.hero.weaponId).toBe("obsidian_halberd");
+    expect(world.hero.weaponId).toBe("sacred_scepter");
 
-    // Drop a weaker weapon (oak_stick, +1 DMG) right on hero -> must NOT downgrade & must keep Crown!
+    // Drop a weaker weapon (oak_stick, +1 DMG) right on hero -> must NOT downgrade & must keep Crown + Royal Sword!
     world.pickups.push({
       id: "weak-drop",
       kind: "weapon",
@@ -414,11 +444,11 @@ describe("@goker/game bidirectional world & poke physics", () => {
     world.step(IDLE_INPUT);
 
     expect(world.hero.crownVisible).toBe(true);
-    expect(world.hero.weaponId).toBe("obsidian_halberd");
+    expect(world.hero.weaponId).toBe("sacred_scepter");
     expect(world.score).toBe(prevScore + 100);
   });
 
-  test("crouch dodges Boss horizontal poke, stepping back regenerates HP, and Auto-Play defeats Boss & reclaims dropped Royal Crown", () => {
+  test("crouch dodges Boss horizontal poke, stepping back regenerates HP, and Auto-Play defeats Realm VIII Boss to unlock Crown & Royal Sword", () => {
     // 1. Crouch dodges Boss horizontal poke!
     const ch = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[7]);
     ch.introBeats = [];
@@ -428,22 +458,21 @@ describe("@goker/game bidirectional world & poke physics", () => {
       {
         id: "boss",
         location: 245,
+        specId: "boss_harbor",
         ammo: 0,
         hp: 8,
         isBoss: true,
-        weaponId: "sacred_scepter",
       },
     ];
     const duckWorld = new GameWorld({
       chapter: ch,
       roster,
       heroSpecId: "king_classic",
-      enemySpecId: "shadow_raider",
-      bossSpecId: "citadel_boss",
+      enemySpecId: "foe_harbor_a",
+      bossSpecId: "boss_harbor",
       width: 960,
       height: 540,
     });
-    expect(duckWorld.enemies[0].crownVisible).toBe(true);
     const hpStart = duckWorld.hero.hp;
     for (let i = 0; i < 35; i++) {
       duckWorld.step({ ...IDLE_INPUT, crouch: true });
@@ -457,7 +486,7 @@ describe("@goker/game bidirectional world & poke physics", () => {
     for (let i = 0; i < 120; i++) duckWorld.step(IDLE_INPUT);
     expect(duckWorld.hero.hp).toBeGreaterThan(4);
 
-    // 3. Full Boss Realm VIII Auto-Play defeats Boss, drops physical Crown, picks up Crown, and clears!
+    // 3. Full Boss Realm VIII Auto-Play defeats Boss, drops 8th Relic, collects it -> unlocks Crown + Royal Sword!
     const bossCh = structuredClone(CAMPAIGN_V1_SCEPTER.chapters[7]);
     bossCh.introBeats = [];
     bossCh.outroBeats = [];
@@ -465,22 +494,23 @@ describe("@goker/game bidirectional world & poke physics", () => {
     bossCh.obstacles = [];
     bossCh.enemies = [
       {
-        id: "citadel-warden",
+        id: "harbor-admiral",
         location: 520,
+        specId: "boss_harbor",
         ammo: 2,
         hp: 8,
         isBoss: true,
-        weaponId: "sacred_scepter",
       },
     ];
     const autoBossWorld = new GameWorld({
       chapter: bossCh,
       roster,
       heroSpecId: "king_classic",
-      enemySpecId: "shadow_raider",
-      bossSpecId: "citadel_boss",
+      enemySpecId: "foe_harbor_a",
+      bossSpecId: "boss_harbor",
       width: 960,
       height: 540,
+      collectedRelics: REALM_RELIC_ORDER.slice(0, 7),
       initialWeaponId: "obsidian_halberd",
       autoPlay: true,
     });
@@ -488,6 +518,8 @@ describe("@goker/game bidirectional world & poke physics", () => {
       autoBossWorld.step(IDLE_INPUT);
     }
     expect(autoBossWorld.phase).toBe("chapter_complete");
+    expect(autoBossWorld.collectedRelics.size).toBe(8);
     expect(autoBossWorld.hero.crownVisible).toBe(true);
+    expect(autoBossWorld.hero.weaponId).toBe("sacred_scepter");
   });
 });

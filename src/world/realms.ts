@@ -1,16 +1,18 @@
 /**
- * 8 Atmospheric Realms + Complete Bidirectional Campaigns:
- * - Campaign v1 ("The Stolen Sacred Scepter"): 8 Realms Left -> Right (dir: +1)
- * - Campaign v2 ("The Return Home"): 8 Realms Right -> Left (dir: -1)
+ * 8 Atmospheric Realms + Single Unified Campaign v1 ("The Eight Relics"):
+ * - 100% apolitical whimsical Bauhaus adventure across 8 distinct realms.
+ * - Each realm features 2 unique local enemy types, tiny swaddled baby obstacles,
+ *   and 1 unique Realm Boss who drops 1 of the 8 Grand Relics!
+ * - Collecting all 8 Boss Relics crowns the King & draws the Royal Sword!
  */
 
 import type { CampaignSpec, ChapterSpec, ProjectileKind, RealmTheme } from "../types";
-import { getRealmWeapon } from "./weapons";
+import { getRealmRelic, getRealmWeapon } from "./weapons";
 
 export const REALMS: Record<string, RealmTheme> = {
   "skyfall-meadow": {
     id: "skyfall-meadow",
-    name: "Skyfall Meadow",
+    name: "Velvet Basin",
     skyTop: "#7ed3ec",
     skyBottom: "#c5eef9",
     rayColor: "rgba(255, 255, 255, 0.24)",
@@ -24,7 +26,7 @@ export const REALMS: Record<string, RealmTheme> = {
   },
   "copper-canyon": {
     id: "copper-canyon",
-    name: "Copper Canyon",
+    name: "Dustlands",
     skyTop: "#f59e6c",
     skyBottom: "#fde1c3",
     rayColor: "rgba(255, 248, 225, 0.26)",
@@ -38,7 +40,7 @@ export const REALMS: Record<string, RealmTheme> = {
   },
   "foggy-pinewoods": {
     id: "foggy-pinewoods",
-    name: "Foggy Pinewoods",
+    name: "Saffron Mist",
     skyTop: "#94b8b0",
     skyBottom: "#d8ece6",
     rayColor: "rgba(255, 255, 255, 0.22)",
@@ -52,7 +54,7 @@ export const REALMS: Record<string, RealmTheme> = {
   },
   "amber-ruins": {
     id: "amber-ruins",
-    name: "Amber Ruins",
+    name: "Golden Tropics",
     skyTop: "#eab354",
     skyBottom: "#fef3c7",
     rayColor: "rgba(255, 251, 235, 0.28)",
@@ -66,7 +68,7 @@ export const REALMS: Record<string, RealmTheme> = {
   },
   "iron-bridge": {
     id: "iron-bridge",
-    name: "Iron Bridge",
+    name: "Twin Rivers",
     skyTop: "#64748b",
     skyBottom: "#cbd5e1",
     rayColor: "rgba(241, 245, 249, 0.2)",
@@ -80,21 +82,21 @@ export const REALMS: Record<string, RealmTheme> = {
   },
   "crimson-wastes": {
     id: "crimson-wastes",
-    name: "Crimson Wastes",
+    name: "Emerald Savanna",
     skyTop: "#b94a48",
     skyBottom: "#f5b7a5",
     rayColor: "rgba(255, 235, 225, 0.22)",
     sunColor: "#ffe4d6",
     mountainFar: "#7f2d2c",
     mountainNear: "#5c1d1c",
-    treeColor: "#4a2511",
+    treeColor: "#2d6a4f",
     groundColor: "#451a1a",
     groundCrackColor: "#210a0a",
-    accentColor: "#f43f5e",
+    accentColor: "#34d399",
   },
   "obsidian-gate": {
     id: "obsidian-gate",
-    name: "Obsidian Gate",
+    name: "Coral Quay",
     skyTop: "#312e59",
     skyBottom: "#7c6fa6",
     rayColor: "rgba(224, 215, 255, 0.18)",
@@ -104,11 +106,11 @@ export const REALMS: Record<string, RealmTheme> = {
     treeColor: "#1f2937",
     groundColor: "#27272a",
     groundCrackColor: "#09090b",
-    accentColor: "#a78bfa",
+    accentColor: "#38bdf8",
   },
   "the-citadel": {
     id: "the-citadel",
-    name: "The Citadel",
+    name: "Starlight Harbor",
     skyTop: "#1f1d2e",
     skyBottom: "#6b2d3e",
     rayColor: "rgba(253, 224, 71, 0.15)",
@@ -133,126 +135,190 @@ export const REALM_ORDER = [
   "the-citadel",
 ] as const;
 
-function buildV1Chapters(): ChapterSpec[] {
-  const configs: Array<{
-    realmId: string;
-    title: string;
-    journey: number;
-    introLine: string;
-    outroLine: string;
-    eggs: number[];
-    enemies: Array<{ loc: number; ammo: number; hp?: number; isBoss?: boolean }>;
-  }> = [
-    {
-      realmId: "skyfall-meadow",
-      title: "Realm I: Skyfall Meadow",
-      journey: 2200,
-      introLine: "Wait... my Royal Crown is gone! Eight realms east it is.",
-      outroLine: "One realm poked. Seven to go.",
-      eggs: [380, 760, 1280, 1620],
-      enemies: [
-        { loc: 980, ammo: 1, hp: 3 },
-        { loc: 1820, ammo: 2, hp: 3 },
-      ],
-    },
-    {
-      realmId: "copper-canyon",
-      title: "Realm II: Copper Canyon",
-      journey: 2400,
-      introLine: "Hot dust and fresh footprints. Keep marching east!",
-      outroLine: "Canyon cleared. I can almost see that golden crown.",
-      eggs: [360, 820, 1180, 1680, 1940],
-      enemies: [
-        { loc: 960, ammo: 2, hp: 3 },
-        { loc: 1480, ammo: 2, hp: 4 },
-        { loc: 2050, ammo: 2, hp: 4 },
-      ],
-    },
-    {
-      realmId: "foggy-pinewoods",
-      title: "Realm III: Foggy Pinewoods",
-      journey: 2500,
-      introLine: "Who leaves blue eggs in a pine forest?",
-      outroLine: "Out of the mist. Onward!",
-      eggs: [420, 860, 1140, 1520, 1880],
-      enemies: [
-        { loc: 980, ammo: 2, hp: 4 },
-        { loc: 1680, ammo: 3, hp: 4 },
-        { loc: 2150, ammo: 2, hp: 4 },
-      ],
-    },
-    {
-      realmId: "amber-ruins",
-      title: "Realm IV: Amber Ruins",
-      journey: 2600,
-      introLine: "Ancient stones, brand-new troublemakers.",
-      outroLine: "Halfway across the eight realms!",
-      eggs: [350, 720, 1120, 1460, 1960, 2120],
-      enemies: [
-        { loc: 920, ammo: 2, hp: 4 },
-        { loc: 1640, ammo: 3, hp: 4 },
-        { loc: 2260, ammo: 3, hp: 5 },
-      ],
-    },
-    {
-      realmId: "iron-bridge",
-      title: "Realm V: Iron Bridge",
-      journey: 2600,
-      introLine: "No turning back across the Iron Bridge.",
-      outroLine: "Bridge crossed. My poking finger is warmed up.",
-      eggs: [440, 880, 1280, 1740, 2060],
-      enemies: [
-        { loc: 1020, ammo: 3, hp: 4 },
-        { loc: 1560, ammo: 3, hp: 5 },
-        { loc: 2240, ammo: 3, hp: 5 },
-      ],
-    },
-    {
-      realmId: "crimson-wastes",
-      title: "Realm VI: Crimson Wastes",
-      journey: 2700,
-      introLine: "Red sky ahead. We are getting close.",
-      outroLine: "Two realms left!",
-      eggs: [380, 780, 1180, 1580, 1960, 2240],
-      enemies: [
-        { loc: 960, ammo: 3, hp: 5 },
-        { loc: 1720, ammo: 3, hp: 5 },
-        { loc: 2350, ammo: 4, hp: 5 },
-      ],
-    },
-    {
-      realmId: "obsidian-gate",
-      title: "Realm VII: Obsidian Gate",
-      journey: 2800,
-      introLine: "The Citadel gates. Let us knock politely.",
-      outroLine: "Gate open. Time for the Warden.",
-      eggs: [400, 820, 1220, 1640, 2020, 2320],
-      enemies: [
-        { loc: 980, ammo: 3, hp: 5 },
-        { loc: 1480, ammo: 3, hp: 5 },
-        { loc: 2140, ammo: 4, hp: 5 },
-        { loc: 2480, ammo: 4, hp: 5 },
-      ],
-    },
-    {
-      realmId: "the-citadel",
-      title: "Realm VIII: The Citadel",
-      journey: 2400,
-      introLine: "Hand over my Royal Crown, Warden!",
-      outroLine: "The Crown is back on my head! Now... back home.",
-      eggs: [520, 1080, 1540],
-      enemies: [
-        { loc: 1280, ammo: 3, hp: 5 },
-        { loc: 2040, ammo: 6, hp: 10, isBoss: true },
-      ],
-    },
-  ];
+interface RealmChapterConfig {
+  realmId: string;
+  title: string;
+  journey: number;
+  introLine: string;
+  outroLine: string;
+  enemyPair: [string, string];
+  bossId: string;
+  bossHp: number;
+  obstacles: number[];
+  enemySpots: Array<{ loc: number; ammo: number; hp: number }>;
+  bossLoc: number;
+}
 
+const REALM_CHAPTER_CONFIGS: RealmChapterConfig[] = [
+  {
+    realmId: "skyfall-meadow",
+    title: "Realm I: Velvet Basin",
+    journey: 2300,
+    introLine: "Eight realms, eight relics, and zero peace on my couch. Eastward!",
+    outroLine: "Relic 1 of 8: The Black Barrel! Seven vaults to go.",
+    enemyPair: ["foe_basin_a", "foe_basin_b"],
+    bossId: "boss_basin",
+    bossHp: 6,
+    obstacles: [360, 740, 1220, 1580],
+    enemySpots: [
+      { loc: 920, ammo: 1, hp: 3 },
+      { loc: 1460, ammo: 2, hp: 3 },
+    ],
+    bossLoc: 1960,
+  },
+  {
+    realmId: "copper-canyon",
+    title: "Realm II: Dustlands",
+    journey: 2450,
+    introLine: "Hot dust, noisy pumps, and stubborn lookouts. Keep poking!",
+    outroLine: "Relic 2 of 8: The Iron Derrick! Six vaults left.",
+    enemyPair: ["foe_dust_a", "foe_dust_b"],
+    bossId: "boss_dust",
+    bossHp: 6,
+    obstacles: [350, 780, 1180, 1620],
+    enemySpots: [
+      { loc: 940, ammo: 2, hp: 3 },
+      { loc: 1440, ammo: 2, hp: 3 },
+      { loc: 1760, ammo: 2, hp: 4 },
+    ],
+    bossLoc: 2120,
+  },
+  {
+    realmId: "foggy-pinewoods",
+    title: "Realm III: Saffron Mist",
+    journey: 2500,
+    introLine: "Mist thick as tea and every single gate is locked.",
+    outroLine: "Relic 3 of 8: The Strait Key! Doors fly wide open.",
+    enemyPair: ["foe_mist_a", "foe_mist_b"],
+    bossId: "boss_mist",
+    bossHp: 7,
+    obstacles: [400, 820, 1240, 1660],
+    enemySpots: [
+      { loc: 960, ammo: 2, hp: 4 },
+      { loc: 1480, ammo: 2, hp: 4 },
+      { loc: 1840, ammo: 3, hp: 4 },
+    ],
+    bossLoc: 2180,
+  },
+  {
+    realmId: "amber-ruins",
+    title: "Realm IV: Golden Tropics",
+    journey: 2550,
+    introLine: "Warm stone arches, bright fruit, and far too many scouts.",
+    outroLine: "Relic 4 of 8: The Golden Banana! Halfway across the map.",
+    enemyPair: ["foe_tropics_a", "foe_tropics_b"],
+    bossId: "boss_tropics",
+    bossHp: 7,
+    obstacles: [360, 760, 1160, 1560, 1860],
+    enemySpots: [
+      { loc: 920, ammo: 2, hp: 4 },
+      { loc: 1420, ammo: 3, hp: 4 },
+      { loc: 1740, ammo: 3, hp: 4 },
+    ],
+    bossLoc: 2220,
+  },
+  {
+    realmId: "iron-bridge",
+    title: "Realm V: Twin Rivers",
+    journey: 2600,
+    introLine: "Iron bridges and stacks of red-stamped paperwork. Stamp it!",
+    outroLine: "Relic 5 of 8: The Wax Decree! Signed, sealed, and poked.",
+    enemyPair: ["foe_rivers_a", "foe_rivers_b"],
+    bossId: "boss_rivers",
+    bossHp: 8,
+    obstacles: [420, 860, 1280, 1680],
+    enemySpots: [
+      { loc: 1000, ammo: 3, hp: 4 },
+      { loc: 1480, ammo: 3, hp: 4 },
+      { loc: 1860, ammo: 3, hp: 5 },
+    ],
+    bossLoc: 2260,
+  },
+  {
+    realmId: "crimson-wastes",
+    title: "Realm VI: Emerald Savanna",
+    journey: 2650,
+    introLine: "Crimson twilight, loud radios, and a gleaming green robe ahead.",
+    outroLine: "Relic 6 of 8: The Flame Canister! Only two vaults remain.",
+    enemyPair: ["foe_savanna_a", "foe_savanna_b"],
+    bossId: "boss_savanna",
+    bossHp: 8,
+    obstacles: [380, 780, 1200, 1620, 1920],
+    enemySpots: [
+      { loc: 960, ammo: 3, hp: 5 },
+      { loc: 1460, ammo: 3, hp: 5 },
+      { loc: 1820, ammo: 3, hp: 5 },
+    ],
+    bossLoc: 2300,
+  },
+  {
+    realmId: "obsidian-gate",
+    title: "Realm VII: Coral Quay",
+    journey: 2700,
+    introLine: "Salt air, acoustic guitars, and a vault full of blue metal.",
+    outroLine: "Relic 7 of 8: The Cobalt Ingot! One final harbor to clear.",
+    enemyPair: ["foe_quay_a", "foe_quay_b"],
+    bossId: "boss_quay",
+    bossHp: 9,
+    obstacles: [400, 820, 1240, 1660, 1980],
+    enemySpots: [
+      { loc: 980, ammo: 3, hp: 5 },
+      { loc: 1480, ammo: 3, hp: 5 },
+      { loc: 1880, ammo: 4, hp: 5 },
+    ],
+    bossLoc: 2340,
+  },
+  {
+    realmId: "the-citadel",
+    title: "Realm VIII: Starlight Harbor",
+    journey: 2500,
+    introLine: "Hand over the final relic, Admiral! My Crown and Sword await!",
+    outroLine: "All 8 Relics collected! Crown on, Sword drawn, couch secured!",
+    enemyPair: ["foe_harbor_a", "foe_harbor_b"],
+    bossId: "boss_harbor",
+    bossHp: 10,
+    obstacles: [440, 920, 1400],
+    enemySpots: [
+      { loc: 1080, ammo: 3, hp: 5 },
+      { loc: 1580, ammo: 3, hp: 5 },
+    ],
+    bossLoc: 2120,
+  },
+];
+
+function buildV1Chapters(): ChapterSpec[] {
   const projTypes: ProjectileKind[] = ["stone", "egg", "arrow"];
 
-  return configs.map((c, idx) => {
+  return REALM_CHAPTER_CONFIGS.map((c, idx) => {
     const realmWeapon = getRealmWeapon(c.realmId);
-    const bonusEggIdx = Math.min(c.eggs.length - 1, Math.max(0, (idx + 1) % c.eggs.length));
+    const realmRelic = getRealmRelic(c.realmId);
+    const bonusObsIdx = Math.min(
+      c.obstacles.length - 1,
+      Math.max(0, (idx + 1) % c.obstacles.length),
+    );
+
+    const regularEnemies = c.enemySpots.map((e, i) => ({
+      id: `v1-${idx}-enemy-${i}`,
+      location: e.loc,
+      specId: c.enemyPair[i % 2],
+      ammo: e.ammo,
+      hp: e.hp,
+      isBoss: false,
+      projectileKind: projTypes[(idx + i) % projTypes.length],
+      // First local enemy in Realms 1..7 carries that realm's progressive poke tool!
+      weaponId: idx < 7 && i === 0 ? realmWeapon.id : undefined,
+    }));
+
+    const bossEnemy = {
+      id: `v1-${idx}-boss`,
+      location: c.bossLoc,
+      specId: c.bossId,
+      ammo: 4 + Math.floor(idx / 2),
+      hp: c.bossHp,
+      isBoss: true,
+      projectileKind: projTypes[(idx + 2) % projTypes.length],
+    };
+
     return {
       id: `v1-ch-${idx + 1}`,
       index: idx,
@@ -262,25 +328,14 @@ function buildV1Chapters(): ChapterSpec[] {
       journey: c.journey,
       timeLimitSec: 90,
       heroPropVisible: false,
-      obstacles: c.eggs.map((loc, i) => ({
-        id: `v1-${idx}-egg-${i}`,
+      bossRelicId: realmRelic.id,
+      obstacles: c.obstacles.map((loc, i) => ({
+        id: `v1-${idx}-baby-${i}`,
         location: loc,
-        kind: "egg",
-        hiddenBonus: i === bonusEggIdx ? "attempt" : undefined,
+        kind: "baby" as const,
+        hiddenBonus: i === bonusObsIdx ? ("attempt" as const) : undefined,
       })),
-      enemies: c.enemies.map((e, i) => ({
-        id: `v1-${idx}-enemy-${i}`,
-        location: e.loc,
-        ammo: e.ammo,
-        hp: e.hp,
-        isBoss: e.isBoss,
-        projectileKind: projTypes[(idx + i) % projTypes.length],
-        // First enemy (or boss in final realm) carries the realm's poke tool and drops it!
-        weaponId:
-          (idx === 7 && e.isBoss) || (idx < 7 && i === 0)
-            ? realmWeapon.id
-            : undefined,
-      })),
+      enemies: [...regularEnemies, bossEnemy],
       introBeats:
         idx === 0
           ? [
@@ -306,7 +361,7 @@ function buildV1Chapters(): ChapterSpec[] {
                 actor: "hero",
                 action: "say",
                 text: c.introLine,
-                durationSec: 1.8,
+                durationSec: 1.9,
               },
             ],
       outroBeats: [
@@ -325,187 +380,30 @@ function buildV1Chapters(): ChapterSpec[] {
           actor: "hero",
           action: "emote",
           emote: "cheer",
-          durationSec: 1.6,
+          durationSec: 1.8,
         },
         {
           atSec: 0.3,
           actor: "hero",
           action: "say",
           text: c.outroLine,
-          durationSec: 2.0,
+          durationSec: 2.2,
         },
       ],
-    };
-  });
-}
-
-function buildV2Chapters(): ChapterSpec[] {
-  const reversed = [...REALM_ORDER].reverse();
-  const names: Record<string, string> = {
-    "the-citadel": "Return I: Citadel Exit",
-    "obsidian-gate": "Return II: Broken Gate",
-    "crimson-wastes": "Return III: Ash Wastes",
-    "iron-bridge": "Return IV: Ambush Bridge",
-    "amber-ruins": "Return V: Sunset Ruins",
-    "foggy-pinewoods": "Return VI: Dark Pinewoods",
-    "copper-canyon": "Return VII: Canyon Rush",
-    "skyfall-meadow": "Return VIII: Homeland Rescue",
-  };
-
-  const projTypes: ProjectileKind[] = ["arrow", "stone", "egg"];
-
-  return reversed.map((realmId, idx) => {
-    const isFirst = idx === 0;
-    const isLast = idx === 7;
-    const journey = isLast ? 2400 : 2300 + idx * 50;
-    const realmWeapon = getRealmWeapon(realmId);
-    return {
-      id: `v2-ch-${idx + 1}`,
-      index: idx,
-      title: names[realmId] ?? `Return ${idx + 1}`,
-      realmId,
-      direction: -1, // MARCH RIGHT -> LEFT!
-      journey,
-      timeLimitSec: 90,
-      heroPropVisible: false,
-      heroCrownVisible: true, // Hero wears the reclaimed Royal Crown on their head!
-      goalNpc: isLast
-        ? {
-            alias: "princess",
-            specId: "princess_nova",
-            facing: 1,
-          }
-        : undefined,
-      obstacles: [420, 920, 1420, 1860].map((loc, i) => ({
-        id: `v2-${idx}-egg-${i}`,
-        location: loc,
-        kind: "egg",
-        hiddenBonus: i === 2 ? "attempt" : undefined,
-      })),
-      enemies: isLast
-        ? [
-            {
-              id: `v2-${idx}-e0`,
-              location: 1120,
-              ammo: 3,
-              hp: 5,
-              projectileKind: "stone",
-              weaponId: realmWeapon.id,
-            },
-            {
-              id: `v2-${idx}-boss`,
-              location: 1960,
-              ammo: 6,
-              hp: 10,
-              isBoss: true,
-              projectileKind: "egg",
-              weaponId: "sacred_scepter",
-            },
-          ]
-        : [
-            {
-              id: `v2-${idx}-e0`,
-              location: 860,
-              ammo: 2,
-              hp: 4,
-              projectileKind: projTypes[idx % projTypes.length],
-              weaponId: realmWeapon.id,
-            },
-            {
-              id: `v2-${idx}-e1`,
-              location: 1620,
-              ammo: 3,
-              hp: 4,
-              projectileKind: projTypes[(idx + 1) % projTypes.length],
-            },
-            {
-              id: `v2-${idx}-e2`,
-              location: 2040,
-              ammo: 3,
-              hp: 5,
-              projectileKind: projTypes[(idx + 2) % projTypes.length],
-            },
-          ],
-      introBeats: [
-        {
-          atSec: 0.1,
-          actor: "hero",
-          action: "say",
-          text: isFirst
-            ? "My homeland was raided and the Princess is gone! Eight realms west, now!"
-            : isLast
-              ? "Home at last! Hold on, Princess!"
-              : "No stopping. Westward!",
-          durationSec: isFirst ? 2.4 : 1.7,
-        },
-      ],
-      outroBeats: isLast
-        ? [
-            {
-              atSec: 0.2,
-              actor: "princess",
-              action: "say",
-              text: "You actually poked your way across sixteen realms!",
-              durationSec: 2.2,
-            },
-            {
-              atSec: 2.4,
-              actor: "hero",
-              action: "emote",
-              emote: "cheer",
-              durationSec: 1.8,
-            },
-            {
-              atSec: 2.5,
-              actor: "hero",
-              action: "say",
-              text: "All in a day's work.",
-              durationSec: 1.8,
-            },
-          ]
-        : [
-            {
-              atSec: 0.2,
-              actor: "hero",
-              action: "emote",
-              emote: "cheer",
-              durationSec: 1.3,
-            },
-            {
-              atSec: 0.3,
-              actor: "hero",
-              action: "say",
-              text: `${7 - idx} realms left to home.`,
-              durationSec: 1.5,
-            },
-          ],
     };
   });
 }
 
 export const CAMPAIGN_V1_SCEPTER: CampaignSpec = {
-  id: "v1-stolen-crown",
-  title: "v1: The Stolen Crown",
-  subtitle: "8 Realms East | Drop from the sky, poke across 8 realms, reclaim the Royal Crown.",
+  id: "v1-eight-relics",
+  title: "POKKING · The Eight Relics",
+  subtitle:
+    "8 Realms East | Outsmart 2 local foes & 1 Boss per realm, collect all 8 Relics, and unlock the Royal Crown & Sword.",
   direction: 1,
   defaultHeroId: "king_classic",
-  defaultEnemyId: "shadow_raider",
-  defaultBossId: "citadel_boss",
+  defaultEnemyId: "foe_basin_a",
+  defaultBossId: "boss_basin",
   chapters: buildV1Chapters(),
 };
 
-export const CAMPAIGN_V2_RETURN: CampaignSpec = {
-  id: "v2-return-home",
-  title: "v2: The Return Home",
-  subtitle: "8 Realms West | Wear the Royal Crown back in reverse to rescue Princess Nova.",
-  direction: -1,
-  defaultHeroId: "king_classic",
-  defaultEnemyId: "shadow_raider",
-  defaultBossId: "citadel_boss",
-  chapters: buildV2Chapters(),
-};
-
-export const BUILTIN_CAMPAIGNS: CampaignSpec[] = [
-  CAMPAIGN_V1_SCEPTER,
-  CAMPAIGN_V2_RETURN,
-];
+export const BUILTIN_CAMPAIGNS: CampaignSpec[] = [CAMPAIGN_V1_SCEPTER];

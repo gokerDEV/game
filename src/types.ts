@@ -118,10 +118,20 @@ export interface WeaponSpec {
   pivot: Point2D;
 }
 
+export interface RelicDropSpec {
+  id: string;
+  name: string;
+  realmId: string;
+  realmIndex: number;
+  src: string;
+  color: string;
+}
+
 export interface WeaponPickupRuntime {
   id: string;
-  kind: "weapon" | "crown";
+  kind: "weapon" | "crown" | "relic";
   weaponId?: string;
+  relicId?: string;
   x: number;
   y: number;
   vy: number;
@@ -226,8 +236,8 @@ export interface RealmTheme {
 export interface ObstacleSpawnSpec {
   id?: string;
   location: number;
-  kind?: "egg" | "crate" | "spike";
-  /** Optional hidden reward revealed when stomped cleanly. */
+  kind?: "baby" | "egg" | "crate" | "spike";
+  /** Optional hidden reward revealed when bounced cleanly. */
   hiddenBonus?: "attempt";
 }
 
@@ -314,6 +324,8 @@ export interface ChapterSpec {
   heroPropVisible?: boolean;
   /** Whether hero wears the reclaimed Royal Crown on their head during this chapter. */
   heroCrownVisible?: boolean;
+  /** Final Boss Relic Drop ID awarded upon defeating this realm's boss. */
+  bossRelicId?: string;
   /** Optional NPC waiting at the end of the chapter (e.g. Princess or Scepter pedestal). */
   goalNpc?: {
     alias: string;
@@ -347,7 +359,7 @@ export interface ObstacleRuntime {
   y: number;
   w: number;
   h: number;
-  kind: "egg" | "crate" | "spike";
+  kind: "baby" | "egg" | "crate" | "spike";
   hiddenBonus?: "attempt";
   frame: number;
   dying: boolean;
@@ -411,11 +423,13 @@ export interface WorldEvent {
     | "chapter_fail"
     | "shoot"
     | "pickup"
+    | "relic_pickup"
     | "crown_pickup"
     | "heal"
     | "extra_attempt";
   actorId?: string;
   weaponId?: string;
+  relicId?: string;
   audioUrl?: string;
   onAudioLoadedDurationSec?: (durationSec: number) => void;
   onAudioEnded?: () => void;

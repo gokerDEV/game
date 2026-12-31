@@ -38,10 +38,11 @@ import { REALMS } from "./realms";
 import {
   renderCrownPickup,
   renderObstacle,
+  renderRelicPickup,
   renderStage,
   renderWeaponPickup,
 } from "./stage";
-import { getWeaponById } from "./weapons";
+import { getRelicById, getWeaponById } from "./weapons";
 
 export const FIXED_FPS = 30;
 export const GRAVITY = 1.05;
@@ -133,6 +134,10 @@ export interface WorldOptions {
   startPaused?: boolean;
   /** Optional realm poke tool already carried by hero from previous realm. */
   initialWeaponId?: string;
+  /** Relic IDs already collected in earlier realms (8/8 unlocks Crown + Royal Sword!). */
+  collectedRelics?: string[];
+  /** Optional base path for crisp PNG relic drop sprites (e.g. `"/images/drops"`). */
+  relicImageBase?: string;
   /** Remaining attempts for end-of-realm bonus calculation. */
   attemptsLeft?: number;
   onEvent?: (event: WorldEvent) => void;
@@ -182,6 +187,9 @@ export class GameWorld {
   maxProgress = 0;
   /** Remaining unbroken obstacles at chapter clear (carries over into next chapter!). */
   unbrokenCarryover = 0;
+  /** Relic IDs collected across the campaign so far (8/8 unlocks Crown + Royal Sword!). */
+  collectedRelics: Set<string>;
+  relicImageBase?: string;
   score = 0;
 
   private executedBeats = new Set<number>();
@@ -199,6 +207,8 @@ export class GameWorld {
     this.groundY = opts.height - 42;
     this.autoPlay = opts.autoPlay ?? false;
     this.attemptsLeft = opts.attemptsLeft ?? 3;
+    this.collectedRelics = new Set(opts.collectedRelics ?? []);
+    this.relicImageBase = opts.relicImageBase;
     this.onEvent = opts.onEvent;
 
     // Base realistic speedrun par time per realm (~35-48s on Normal), scaled by difficulty
@@ -210,6 +220,7 @@ export class GameWorld {
 
     const dir = opts.chapter.direction;
     const startX = dir === 1 ? 140 : opts.chapter.journey - 140;
+    const allRelicsComplete = this.collectedRelics.size >= 8;
 
     this.hero = createPuppetRuntime({
       id: "hero",
@@ -219,9 +230,10 @@ export class GameWorld {
       y: this.groundY,
       facing: dir,
       hp: 10,
-      propVisible: opts.chapter.heroPropVisible ?? false,
-      crownVisible: opts.chapter.heroCrownVisible ?? false,
-      weaponId: opts.initialWeaponId,
+      propVisible: allRelicsComplete || (opts.chapter.heroPropVisible ?? false),
+      crownVisible:
+        allRelicsComplete || (opts.chapter.heroCrownVisible ?? false),
+      weaponId: allRelicsComplete ? "sacred_scepter" : opts.initialWeaponId,
     });
 
     // Spawn obstacles along chapter direction
@@ -249,8 +261,6 @@ export class GameWorld {
         dir === 1 ? e.location : Math.max(160, opts.chapter.journey - e.location);
       const isBoss = Boolean(e.isBoss);
       const specId = e.specId ?? (isBoss ? opts.bossSpecId : opts.enemySpecId);
-      // In Campaign v1 Realm VIII, the Boss literally wears the stolen Royal Crown!
-      const bossHoldsCrown = isBoss && opts.chapter.direction === 1;
       return createPuppetRuntime({
         id: e.id ?? `enemy-${idx}`,
         specId,
@@ -258,10 +268,10 @@ export class GameWorld {
         x: worldX,
         y: this.groundY,
         facing: (dir * -1) as Facing,
-        hp: e.hp ?? (isBoss ? 10 : 3),
+        hp: e.hp ?? (isBoss ? 8 : 3),
         scale: e.scale ?? 1,
         ammo: e.ammo,
-        crownVisible: bossHoldsCrown,
+        crownVisible: false,
         projectileKind:
           e.projectileKind ??
           defaultProjOrder[(opts.chapter.index + idx) % defaultProjOrder.length],
@@ -599,6 +609,10 @@ export class GameWorld {
       }
       case "equip": {
         actor.crownVisible = beat.visible ?? true;
+        if (beat.visible ?? true) {
+          actor.weaponId = "sacred_scepter";
+          actor.propVisible = true;
+        }
         break;
       }
       default:
@@ -621,10 +635,12 @@ export class GameWorld {
       crouch: false,
     };
 
-    // If a physical Crown pickup is on the ground, walk straight to it!
-    const crownPickup = this.pickups.find((p) => p.kind === "crown");
-    if (crownPickup) {
-      const dx = crownPickup.x - this.hero.x;
+    // If a physical Boss Relic or Crown pickup is on the ground, walk straight to it!
+    const keyPickup = this.pickups.find(
+      (p) => p.kind === "relic" || p.kind === "crown",
+    );
+    if (keyPickup) {
+      const dx = keyPickup.x - this.hero.x;
       input.left = dx < -10;
       input.right = dx > 10;
       return input;
@@ -729,8 +745,18 @@ export class GameWorld {
     );
     this.emit({ type: "enemy_down", actorId: enemy.id });
 
-    // Boss wearing the stolen Royal Crown drops the physical Crown onto the stage!
-    if (enemy.crownVisible) {
+    // Realm Boss drops that realm's Grand Relic (1 per realm, 8 total -> Crown & Royal Sword!)
+    if (enemy.role === "boss" && this.chapter.bossRelicId) {
+      this.pickups.push({
+        id: `pickup-relic-${++this.pickupSeq}`,
+        kind: "relic",
+        relicId: this.chapter.bossRelicId,
+        x: enemy.x,
+        y: this.groundY - 46,
+        vy: -10.5,
+        bobTick: 0,
+      });
+    } else if (enemy.crownVisible) {
       enemy.crownVisible = false;
       this.pickups.push({
         id: `pickup-crown-${++this.pickupSeq}`,
@@ -1013,7 +1039,7 @@ export class GameWorld {
             this.spawnPop(
               obs.x + obs.w / 2,
               obs.y - 10,
-              superJump ? "BOING!" : "CRACK!",
+              superJump ? "SUPER BOING!" : "BOING!",
               "#38bdf8",
             );
             this.emit({ type: "stomp" });
@@ -1042,6 +1068,43 @@ export class GameWorld {
       }
       if (Math.abs(hero.x - pk.x) < hHalfW + 30 && Math.abs(hero.y - this.groundY) < 75) {
         this.pickups.splice(i, 1);
+
+        if (pk.kind === "relic" && pk.relicId) {
+          this.collectedRelics.add(pk.relicId);
+          this.score += 500;
+          const relic = getRelicById(pk.relicId);
+          const count = this.collectedRelics.size;
+          this.emit({
+            type: "relic_pickup",
+            actorId: hero.id,
+            relicId: pk.relicId,
+          });
+          // Completing all 8 Relics (or finishing Realm VIII) unlocks Royal Crown + Royal Sword!
+          if (count >= 8 || this.chapter.index === 7) {
+            hero.crownVisible = true;
+            hero.weaponId = "sacred_scepter";
+            hero.propVisible = true;
+            this.spawnPop(
+              hero.x,
+              hero.y - 155,
+              "CROWN & SWORD UNLOCKED!",
+              "#FBB040",
+            );
+            this.emit({
+              type: "crown_pickup",
+              actorId: hero.id,
+              weaponId: "sacred_scepter",
+            });
+          } else {
+            this.spawnPop(
+              hero.x,
+              hero.y - 145,
+              `${relic?.name ?? "RELIC"} (${count}/8)!`,
+              "#FBB040",
+            );
+          }
+          continue;
+        }
 
         if (pk.kind === "crown") {
           hero.crownVisible = true;
@@ -1271,12 +1334,14 @@ export class GameWorld {
     }
     this.projectiles = this.projectiles.filter((p) => p.remainingRange > 0);
 
-    // 10. Check chapter finish (reached goal flag, boss defeated, AND dropped Royal Crown collected!)
+    // 10. Check chapter finish (reached goal flag, boss defeated, AND dropped Relic/Crown collected!)
     const aliveBoss = this.enemies.some((e) => e.role === "boss" && !e.dying);
-    const uncollectedCrown = this.pickups.some((p) => p.kind === "crown");
+    const uncollectedKeyDrop = this.pickups.some(
+      (p) => p.kind === "relic" || p.kind === "crown",
+    );
     const reachedGoal = this.getProgress() >= this.chapter.journey - 48;
 
-    if (reachedGoal && !aliveBoss && !uncollectedCrown) {
+    if (reachedGoal && !aliveBoss && !uncollectedKeyDrop) {
       this.unbrokenCarryover = this.obstacles.filter((o) => !o.dying).length;
       const timeBonus = Math.round(this.remainingTimeSec * 40);
       const attemptBonus = Math.max(0, this.attemptsLeft) * ATTEMPT_CLEAR_BONUS;
@@ -1381,8 +1446,26 @@ export class GameWorld {
       );
     }
 
-    // 3. Dropped realm weapon pickups & Royal Crown trophy
+    // 3. Dropped realm weapon pickups, Boss Relics & Royal Crown trophy
     for (const pk of this.pickups) {
+      if (pk.kind === "relic") {
+        const relic = getRelicById(pk.relicId);
+        if (!relic) continue;
+        const relicImg =
+          (this.relicImageBase
+            ? getImage(`${this.relicImageBase}/${relic.id}.png`)
+            : undefined) ?? getImage(relic.src);
+        renderRelicPickup(
+          ctx,
+          pk.x - this.camera.x,
+          pk.y,
+          pk.bobTick,
+          relic.name,
+          relic.realmIndex + 1,
+          relicImg,
+        );
+        continue;
+      }
       if (pk.kind === "crown") {
         renderCrownPickup(ctx, pk.x - this.camera.x, pk.y, pk.bobTick);
         continue;
