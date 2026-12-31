@@ -1146,7 +1146,6 @@ export class GameWorld {
       }
       this.applyVerticalPhysics(enemy);
       const eSpec = this.getSpec(enemy.specId);
-      const eWeapon = getWeaponById(enemy.weaponId);
       const eScale = (eSpec.scale ?? 1) * enemy.scale;
       const eHalfW = (eSpec.collider.width * eScale) / 2;
       const eFullH = eSpec.collider.height * eScale;
@@ -1160,12 +1159,14 @@ export class GameWorld {
         enemy.facing = distToHero >= 0 ? 1 : -1;
       }
 
-      // Crouching enemy holds guard; standing enemy pursues and actively POKES when close!
+      // Crouching enemy holds guard; bosses close to melee POKE distance (54px),
+      // while ranged throwing enemies keep smart throwing spacing (105px)!
+      const minPursuitDist = enemy.role === "boss" ? 54 : 105;
       if (enemy.crouchTicks > 0 && enemy.grounded) {
         enemy.activity = "crouch";
       } else if (
         absDist < this.width * 0.78 &&
-        absDist > 54 &&
+        absDist > minPursuitDist &&
         enemy.hurtTicks === 0 &&
         enemy.pokeTicks === 0
       ) {
@@ -1177,12 +1178,10 @@ export class GameWorld {
         enemy.activity = "idle";
       }
 
-      // Enemy active POKE when catching hero (fair capped reach — NO unbeatable boss poke wall!)
-      const enemyPokeReach =
-        enemy.role === "boss"
-          ? 58
-          : Math.min(54, (eSpec.pokeReach ?? 46) + Math.min(8, eWeapon?.bonusReach ?? 0));
+      // ONLY Bosses actively POKE! Regular enemies throw projectiles only.
+      const enemyPokeReach = 58;
       if (
+        enemy.role === "boss" &&
         enemy.crouchTicks === 0 &&
         enemy.hurtTicks === 0 &&
         absDist <= eHalfW + hHalfW + enemyPokeReach * 0.72 &&
@@ -1191,9 +1190,14 @@ export class GameWorld {
         this.triggerPoke(enemy);
       }
 
-      // Resolve enemy active POKE hitbox against hero (horizontal chest-height strike — DUCKABLE!)
+      // Resolve Boss active POKE hitbox against hero (horizontal chest-height strike — DUCKABLE!)
       const enemyPose = resolvePuppetPose(enemy, eSpec);
-      if (enemyPose.pokeActive && !enemy.pokeHitLanded && hero.stunTicks === 0) {
+      if (
+        enemy.role === "boss" &&
+        enemyPose.pokeActive &&
+        !enemy.pokeHitLanded &&
+        hero.stunTicks === 0
+      ) {
         const ePokeMinX =
           enemy.facing === 1
             ? enemy.x + eHalfW - 14
@@ -1222,19 +1226,21 @@ export class GameWorld {
         }
       }
 
-      // Throw enemy's single fixed projectile kind (stone / egg travel further!)
+      // Throw enemy's single fixed projectile kind (regular enemies throw even at closer range since they don't melee poke!)
       if (enemy.fireCooldown > 0) enemy.fireCooldown--;
+      const minThrowDist = enemy.role === "boss" ? 120 : 85;
       if (
         enemy.crouchTicks === 0 &&
-        absDist < this.width * 0.72 &&
-        absDist > 120 &&
+        absDist < this.width * 0.75 &&
+        absDist > minThrowDist &&
         enemy.ammo > 0 &&
         enemy.fireCooldown === 0 &&
         enemy.hurtTicks === 0
       ) {
         enemy.ammo--;
-        enemy.fireCooldown = enemy.role === "boss" ? 50 : 75;
-        enemy.pokeTicks = 10;
+        enemy.fireCooldown = enemy.role === "boss" ? 54 : 64;
+        enemy.pokeDuration = 12;
+        enemy.pokeTicks = 12;
         const kind = enemy.projectileKind;
         const vx =
           enemy.facing *

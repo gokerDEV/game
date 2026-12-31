@@ -97,6 +97,8 @@ export interface ResolvedPuppetPose {
   headTiltRad: number;
   armThrustX: number;
   armLiftY: number;
+  /** Optional arm rotation (used by throwing enemies so their hand rests ready & whips overhand on throw!). */
+  armRotRad: number;
   /** Downward torso slide overlapping IN FRONT OF legs when crouching. */
   crouchOffsetY: number;
   /** True when talking and head is a 1-frame image (draws crisp minimal cartoon mouth). */
@@ -145,9 +147,32 @@ export function resolvePuppetPose(
   let armFrame: number = ARM_FRAMES.idle;
   let armThrustX = 0;
   let armLiftY = 0;
+  let armRotRad = 0;
   let pokeActive = false;
 
-  if (isPoking) {
+  if (actor.role === "enemy") {
+    // Regular enemies do NOT melee poke — they throw projectiles with an overhand arc!
+    if (isPoking) {
+      const elapsed = actor.pokeDuration - actor.pokeTicks;
+      const progress = elapsed / Math.max(1, actor.pokeDuration);
+      if (progress < 0.4) {
+        armFrame = ARM_FRAMES.pokeWindup;
+        armRotRad = -1.05; // Cock arm back/up to throw
+        armLiftY = -4;
+      } else {
+        armFrame = ARM_FRAMES.point;
+        armRotRad = 0.28; // Whip arm forward on release
+        armThrustX = 4;
+      }
+    } else if (isHurt) {
+      armFrame = ARM_FRAMES.hurt;
+      armRotRad = -0.5;
+    } else {
+      // Relaxed angled-down throwing stance (not permanently horizontal like a poker!)
+      armFrame = ARM_FRAMES.idle;
+      armRotRad = 0.42 + (isWalking ? Math.sin(actor.walkPhase * 0.9) * 0.14 : 0);
+    }
+  } else if (isPoking) {
     const elapsed = actor.pokeDuration - actor.pokeTicks;
     const progress = elapsed / Math.max(1, actor.pokeDuration);
     if (progress < 0.34) {
@@ -255,6 +280,7 @@ export function resolvePuppetPose(
     headTiltRad,
     armThrustX,
     armLiftY,
+    armRotRad,
     crouchOffsetY,
     syntheticMouthOpen: spec.parts.head.frames <= 1 ? syntheticMouthOpen : 0,
     pokeActive,
@@ -410,7 +436,9 @@ export function renderPuppet(
     (sockets.hand.y - parts.arm.pivot.y + handDelta.dy) * armScale +
     (parts.arm.offset?.y ?? 0);
 
-  // 2. PROP / EQUIPPED WEAPON (mounted right at knuckles — BEHIND arm & torso!)
+  // 2. PROP / EQUIPPED WEAPON
+  // Regular enemies strap their droppable tool diagonally across their BACK (BEHIND torso!)
+  // while Hero & Boss hold equipped weapons right at their knuckles!
   const equippedWeapon = getWeaponById(actor.weaponId);
   const activeProp: PartModuleSpec | undefined = equippedWeapon
     ? weaponToPartModule(equippedWeapon)
@@ -420,17 +448,31 @@ export function renderPuppet(
 
   if (activeProp) {
     options?.onDrawLayer?.("prop");
-    drawPart(
-      ctx,
-      getImage(activeProp.src),
-      activeProp,
-      0,
-      handX,
-      handY,
-      0,
-      0,
-      handDelta.rotRad,
-    );
+    if (actor.role === "enemy" && equippedWeapon) {
+      drawPart(
+        ctx,
+        getImage(activeProp.src),
+        activeProp,
+        0,
+        relTorsoX - 10,
+        relTorsoY + 12,
+        0,
+        0,
+        -2.25, // Strapped diagonally across enemy's back, protruding clearly over back shoulder!
+      );
+    } else {
+      drawPart(
+        ctx,
+        getImage(activeProp.src),
+        activeProp,
+        0,
+        handX,
+        handY,
+        0,
+        0,
+        handDelta.rotRad,
+      );
+    }
   }
 
   // 3. ARM mounted to far/left shoulder socket — BEHIND TORSO!
@@ -444,7 +486,42 @@ export function renderPuppet(
     relShoulderY,
     pose.armThrustX,
     pose.armLiftY,
+    pose.armRotRad,
   );
+
+  // When a throwing enemy winds up, show their held stone/egg/arrow in their raised hand!
+  if (actor.role === "enemy" && pose.armRotRad < -0.5) {
+    const armLen = (sockets.hand.x - parts.arm.pivot.x) * armScale;
+    const heldX = relShoulderX + pose.armThrustX + Math.cos(pose.armRotRad) * armLen;
+    const heldY = relShoulderY + pose.armLiftY + Math.sin(pose.armRotRad) * armLen;
+    ctx.save();
+    ctx.translate(heldX, heldY);
+    ctx.strokeStyle = "#fff8eb";
+    ctx.lineWidth = 2.5;
+    if (actor.projectileKind === "egg") {
+      ctx.fillStyle = "#00a2e8";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 5.5, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (actor.projectileKind === "arrow") {
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-8, -3);
+      ctx.lineTo(-8, 3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#71717a";
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
 
   // 4. HEAD mounted to neck socket — BEHIND TORSO so jacket V-collar sits cleanly in front of chin!
   options?.onDrawLayer?.("head");

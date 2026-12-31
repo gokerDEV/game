@@ -274,23 +274,39 @@ describe("@goker/game world, 8-realm campaign & poke physics", () => {
     expect(firedKinds.size).toBe(1);
     expect(firedKinds.has("egg")).toBe(true);
 
-    // Place hero PAST enemy (enemy chasing from behind!) and verify enemy actively pokes hero
+    // Regular enemies throw only (do NOT melee poke from behind), while Bosses DO actively poke from behind!
     const ch2 = structuredClone(ch);
-    ch2.enemies = [{ id: "chaser", location: 300, ammo: 0, hp: 5 }];
-    const chaseWorld = new GameWorld({
+    ch2.enemies = [{ id: "chaser-enemy", location: 300, ammo: 0, hp: 5, isBoss: false }];
+    const enemyNoPokeWorld = new GameWorld({
       chapter: ch2,
       roster,
       heroSpecId: "king_classic",
-      enemySpecId: "shadow_raider",
-      bossSpecId: "citadel_boss",
+      enemySpecId: "foe_basin_a",
+      bossSpecId: "boss_basin",
       width: 960,
       height: 540,
     });
-    chaseWorld.hero.x = 390; // Hero is to the right of enemy, facing right (back turned!)
-    chaseWorld.hero.facing = 1;
-    const startHp = chaseWorld.hero.hp;
-    for (let i = 0; i < 45; i++) chaseWorld.step(IDLE_INPUT);
-    expect(chaseWorld.hero.hp).toBeLessThan(startHp);
+    enemyNoPokeWorld.hero.x = 395;
+    enemyNoPokeWorld.hero.facing = 1;
+    for (let i = 0; i < 20; i++) enemyNoPokeWorld.step(IDLE_INPUT);
+    expect(enemyNoPokeWorld.enemies[0].pokeTicks).toBe(0);
+
+    const ch3 = structuredClone(ch);
+    ch3.enemies = [{ id: "chaser-boss", location: 300, ammo: 0, hp: 8, isBoss: true }];
+    const chaseBossWorld = new GameWorld({
+      chapter: ch3,
+      roster,
+      heroSpecId: "king_classic",
+      enemySpecId: "foe_basin_a",
+      bossSpecId: "boss_basin",
+      width: 960,
+      height: 540,
+    });
+    chaseBossWorld.hero.x = 390; // Hero is to the right of boss, facing right (back turned!)
+    chaseBossWorld.hero.facing = 1;
+    const startHp = chaseBossWorld.hero.hp;
+    for (let i = 0; i < 45; i++) chaseBossWorld.step(IDLE_INPUT);
+    expect(chaseBossWorld.hero.hp).toBeLessThan(startHp);
   });
 
   test("hero crouch dodges high projectiles, and enemy tactical crouch dodges poke until stomped", () => {

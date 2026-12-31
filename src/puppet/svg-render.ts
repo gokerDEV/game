@@ -238,6 +238,7 @@ export function renderPuppetToSvg(
     relShoulderY,
     pose.armThrustX,
     pose.armLiftY,
+    pose.armRotRad,
   );
 
   const torsoSvg = renderPartSvgFragment(

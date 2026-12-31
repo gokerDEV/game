@@ -301,11 +301,12 @@ function buildV1Chapters(): ChapterSpec[] {
       id: `v1-${idx}-enemy-${i}`,
       location: e.loc,
       specId: c.enemyPair[i % 2],
-      ammo: e.ammo,
+      // Regular enemies are dedicated throwers (no melee poke), so give them extra throws!
+      ammo: e.ammo + 3,
       hp: e.hp,
       isBoss: false,
       projectileKind: projTypes[(idx + i) % projTypes.length],
-      // First local enemy in Realms 1..7 carries that realm's progressive poke tool!
+      // First local enemy in Realms 1..7 carries that realm's progressive poke tool strapped on their back!
       weaponId: idx < 7 && i === 0 ? realmWeapon.id : undefined,
     }));
 
