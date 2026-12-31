@@ -556,7 +556,7 @@ export class GameWorld {
         const ticks = Math.max(18, Math.round((beat.durationSec ?? 1.8) * FIXED_FPS));
         actor.speech = {
           text: beat.text ?? "...",
-          remainingTicks: beat.audioUrl ? Math.max(ticks, FIXED_FPS * 12) : ticks,
+          remainingTicks: ticks,
           totalTicks: ticks,
           audioUrl: beat.audioUrl,
           awaitingAudio: Boolean(beat.audioUrl),
@@ -1079,21 +1079,17 @@ export class GameWorld {
             actorId: hero.id,
             relicId: pk.relicId,
           });
-          // Completing all 8 Relics (or finishing Realm VIII) unlocks Royal Crown + Royal Sword!
+          // Crown & Royal Sword are awarded on the centered Victory Celebration screen after Realm VIII!
           if (count >= 8 || this.chapter.index === 7) {
-            hero.crownVisible = true;
-            hero.weaponId = "sacred_scepter";
-            hero.propVisible = true;
             this.spawnPop(
               hero.x,
               hero.y - 155,
-              "CROWN & SWORD UNLOCKED!",
+              "FINAL RELIC (8/8)!",
               "#FBB040",
             );
             this.emit({
               type: "crown_pickup",
               actorId: hero.id,
-              weaponId: "sacred_scepter",
             });
           } else {
             this.spawnPop(

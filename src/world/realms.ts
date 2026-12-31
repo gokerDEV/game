@@ -273,7 +273,7 @@ const REALM_CHAPTER_CONFIGS: RealmChapterConfig[] = [
     title: "Realm VIII: Starlight Harbor",
     journey: 2500,
     introLine: "Hand over the final relic, Admiral! My Crown and Sword await!",
-    outroLine: "All 8 Relics collected! Crown on, Sword drawn, couch secured!",
+    outroLine: "All eight relics secured! Now... it is coronation time.",
     enemyPair: ["foe_harbor_a", "foe_harbor_b"],
     bossId: "boss_harbor",
     bossHp: 10,
@@ -345,10 +345,11 @@ function buildV1Chapters(): ChapterSpec[] {
                 actor: "hero",
                 action: "say",
                 text: c.introLine,
-                durationSec: 2.3,
+                audioUrl: `/audio/voices/r${idx + 1}-intro.mp3`,
+                durationSec: 2.8,
               },
               {
-                atSec: 3.3,
+                atSec: 3.8,
                 actor: "hero",
                 action: "emote",
                 emote: "point",
@@ -361,20 +362,11 @@ function buildV1Chapters(): ChapterSpec[] {
                 actor: "hero",
                 action: "say",
                 text: c.introLine,
-                durationSec: 1.9,
+                audioUrl: `/audio/voices/r${idx + 1}-intro.mp3`,
+                durationSec: 2.4,
               },
             ],
       outroBeats: [
-        ...(idx === 7
-          ? [
-              {
-                atSec: 0.1,
-                actor: "hero",
-                action: "equip" as const,
-                visible: true,
-              },
-            ]
-          : []),
         {
           atSec: 0.2,
           actor: "hero",
@@ -387,7 +379,8 @@ function buildV1Chapters(): ChapterSpec[] {
           actor: "hero",
           action: "say",
           text: c.outroLine,
-          durationSec: 2.2,
+          audioUrl: `/audio/voices/r${idx + 1}-outro.mp3`,
+          durationSec: 2.6,
         },
       ],
     };

@@ -8,6 +8,7 @@ import type { WorldEvent } from "../types";
 export class CartoonSfx {
   private ctx: AudioContext | null = null;
   private mediaDest: MediaStreamAudioDestinationNode | null = null;
+  private activeVoice: HTMLAudioElement | null = null;
   muted = false;
 
   private ensureContext(): AudioContext | null {
@@ -47,6 +48,18 @@ export class CartoonSfx {
     this.play(event.type);
   }
 
+  stopVoice(): void {
+    if (this.activeVoice) {
+      try {
+        this.activeVoice.pause();
+        this.activeVoice.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      this.activeVoice = null;
+    }
+  }
+
   /**
    * Plays a voice audio file synced to a speech bubble & routes it into
    * the Web Audio recording stream so WebM exports include spoken dialogue!
@@ -57,8 +70,10 @@ export class CartoonSfx {
     onEnded?: () => void,
   ): void {
     if (typeof window === "undefined" || typeof Audio === "undefined") return;
+    this.stopVoice();
     try {
       const audio = new Audio(url);
+      this.activeVoice = audio;
       audio.crossOrigin = "anonymous";
       audio.muted = this.muted;
       audio.addEventListener("loadedmetadata", () => {
@@ -66,7 +81,10 @@ export class CartoonSfx {
           onDurationSec?.(audio.duration);
         }
       });
-      audio.addEventListener("ended", () => onEnded?.());
+      audio.addEventListener("ended", () => {
+        if (this.activeVoice === audio) this.activeVoice = null;
+        onEnded?.();
+      });
       audio.addEventListener("error", () => {
         // Gracefully fall back to synth blip if audio file is missing
         this.play("talk");

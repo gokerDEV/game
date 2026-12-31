@@ -484,7 +484,7 @@ function createRasterCastPuppet(
     collider: { width: 72, height: 122 },
     pokeReach: def.role === "boss" ? 56 : 52,
     sockets: {
-      neck: { x: 40, y: 14 },
+      neck: { x: 40, y: 10 },
       shoulder: { x: 56, y: 27 },
       hip: { x: 39, y: isRobe ? 54 : 44 },
       hand: { x: 76, y: 26 },
@@ -495,7 +495,7 @@ function createRasterCastPuppet(
         frames: 1,
         frameWidth: 80,
         frameHeight: 76,
-        pivot: { x: 40, y: 66 },
+        pivot: { x: 40, y: 72 },
       },
       torso: {
         src: `${dir}/torso.png`,

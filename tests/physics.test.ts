@@ -519,7 +519,7 @@ describe("@goker/game world, 8-realm campaign & poke physics", () => {
     }
     expect(autoBossWorld.phase).toBe("chapter_complete");
     expect(autoBossWorld.collectedRelics.size).toBe(8);
-    expect(autoBossWorld.hero.crownVisible).toBe(true);
-    expect(autoBossWorld.hero.weaponId).toBe("sacred_scepter");
+    // Crown & Royal Sword are awarded on the dedicated Victory Celebration screen after Realm VIII!
+    expect(autoBossWorld.hero.crownVisible).toBe(false);
   });
 });
